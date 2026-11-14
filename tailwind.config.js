@@ -8,6 +8,8 @@ export default {
         './vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php',
         './storage/framework/views/*.php',
         './resources/views/**/*.blade.php',
+        // Kelas yang dibuat lewat JavaScript (misal panel pilihan di pilihan-cari.js).
+        './resources/js/**/*.js',
     ],
 
     // Dark mode disiapkan lewat kelas `dark` di <html>; belum dipakai di halaman mana pun.

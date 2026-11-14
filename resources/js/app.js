@@ -15,6 +15,7 @@ import dokumenBarang from './dokumen-barang';
 import grafikPenjualan from './grafik-penjualan';
 import lampiran from './lampiran';
 import opnameScan from './opname-scan';
+import pasangPilihanCari from './pilihan-cari';
 import pusatNotifikasi from './pusat-notifikasi';
 import kasir from './pos/kasir';
 
@@ -30,3 +31,6 @@ Alpine.data('pusatNotifikasi', pusatNotifikasi);
 Alpine.data('kasir', kasir);
 
 Alpine.start();
+
+// Semua <select> tunggal: daftar pilihan bisa dicari (lihat ./pilihan-cari.js).
+pasangPilihanCari();
