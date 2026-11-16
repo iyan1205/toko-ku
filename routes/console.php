@@ -39,6 +39,9 @@ Schedule::command('keuangan:pengingat-jatuh-tempo')->dailyAt('07:00')->withoutOv
 // Batch stok yang mendekati/sudah lewat kedaluwarsa (Fase 16).
 Schedule::command('stok:kedaluwarsa')->dailyAt('07:10')->withoutOverlapping();
 
+// Laporan terjadwal yang sudah waktunya (Laporan → Laporan Terjadwal), dikirim lewat email.
+Schedule::command('laporan:kirim-terjadwal')->everyFiveMinutes()->withoutOverlapping();
+
 // Cadangan database harian (Pengaturan → Backup). Menyimpan 14 berkas terbaru.
 Schedule::command('backup:database')->dailyAt('01:30');
 

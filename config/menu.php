@@ -235,6 +235,8 @@ return [
                         'description' => 'Laba kotor per produk, kategori, dan periode.'],
                     ['key' => 'reports-cashiers', 'label' => 'Kinerja Kasir', 'route' => 'reports.cashiers', 'active' => 'reports.cashiers*', 'permission' => 'reports.cashiers.view',
                         'description' => 'Jumlah transaksi, omzet, dan selisih setoran per kasir.'],
+                    ['key' => 'reports-schedules', 'label' => 'Laporan Terjadwal', 'route' => 'reports.schedules.index', 'active' => 'reports.schedules.*', 'permission' => 'reports.schedules.view',
+                        'description' => 'Kirim laporan otomatis lewat email harian, mingguan, atau bulanan dalam PDF/Excel.'],
                 ],
             ],
         ],

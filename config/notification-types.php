@@ -40,6 +40,12 @@ return [
         'database' => true,
         'mail' => false,
     ],
+    'reports.scheduled' => [
+        'label' => 'Laporan terjadwal gagal',
+        'description' => 'Laporan terjadwal yang Anda buat gagal dibuat atau dikirim.',
+        'database' => true,
+        'mail' => true,
+    ],
     'export.ready' => [
         'label' => 'Ekspor selesai',
         'description' => 'File ekspor data besar siap diunduh, atau gagal dibuat.',

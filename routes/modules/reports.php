@@ -7,6 +7,7 @@
 
 use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\Reports\BusinessReportController;
+use App\Http\Controllers\Reports\ScheduledReportController;
 use App\Http\Controllers\Reports\StockReportController;
 use Illuminate\Support\Facades\Route;
 
@@ -34,3 +35,15 @@ Route::get('laporan/laba-kotor/ekspor', [BusinessReportController::class, 'expor
 Route::get('laporan/kinerja-kasir', [BusinessReportController::class, 'cashiers'])->middleware('permission:reports.cashiers.view')->name('reports.cashiers');
 Route::get('laporan/kinerja-kasir/ekspor', [BusinessReportController::class, 'export'])->defaults('report', 'kinerja-kasir')
     ->middleware('permission:reports.cashiers.export')->name('reports.cashiers.export');
+
+// ---- Laporan terjadwal: dikirim lewat email oleh perintah laporan:kirim-terjadwal (scheduler). Milik pembuatnya. ----
+Route::prefix('laporan/terjadwal')->name('reports.schedules.')->group(function () {
+    Route::get('/', [ScheduledReportController::class, 'index'])->middleware('permission:reports.schedules.view')->name('index');
+    Route::get('buat', [ScheduledReportController::class, 'create'])->middleware('permission:reports.schedules.create')->name('create');
+    Route::post('/', [ScheduledReportController::class, 'store'])->middleware('permission:reports.schedules.create')->name('store');
+    Route::get('{scheduledReport}/ubah', [ScheduledReportController::class, 'edit'])->middleware('permission:reports.schedules.update')->name('edit');
+    Route::put('{scheduledReport}', [ScheduledReportController::class, 'update'])->middleware('permission:reports.schedules.update')->name('update');
+    Route::delete('{scheduledReport}', [ScheduledReportController::class, 'destroy'])->middleware('permission:reports.schedules.delete')->name('destroy');
+    Route::post('{scheduledReport}/kirim', [ScheduledReportController::class, 'send'])
+        ->middleware(['permission:reports.schedules.view', 'throttle:10,1'])->name('send');
+});

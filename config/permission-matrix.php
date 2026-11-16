@@ -156,6 +156,8 @@ return [
                 'stock' => ['label' => 'Laporan stok', 'actions' => ['view', 'export']],
                 'gross-profit' => ['label' => 'Laba kotor', 'actions' => ['view', 'export']],
                 'cashiers' => ['label' => 'Kinerja kasir', 'actions' => ['view', 'export']],
+                // Laporan terjadwal milik sendiri; laporan yang bisa dipilih tetap butuh izin ekspor laporannya.
+                'schedules' => ['label' => 'Laporan terjadwal (email)', 'actions' => ['view', 'create', 'update', 'delete']],
             ],
         ],
 
