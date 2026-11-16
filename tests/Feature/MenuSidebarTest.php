@@ -63,7 +63,7 @@ class MenuSidebarTest extends TestCase
             ->assertSee('Akuntansi')
             ->assertSee(route('accounts.index'))
             ->assertSee(route('financial-reports.index'))
-            ->assertSee(route('coming-soon', 'reports-gross-profit'))
+            ->assertSee(route('coming-soon', 'sdm-payroll'))
             ->assertSee('Segera Hadir');
     }
 

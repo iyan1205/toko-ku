@@ -154,8 +154,8 @@ return [
                 'sales' => ['label' => 'Laporan penjualan', 'actions' => ['view', 'export']],
                 'purchases' => ['label' => 'Laporan pembelian', 'actions' => ['view', 'export']],
                 'stock' => ['label' => 'Laporan stok', 'actions' => ['view', 'export']],
-                'gross-profit' => ['label' => 'Laba kotor', 'actions' => ['view', 'export'], 'planned' => true],
-                'cashiers' => ['label' => 'Kinerja kasir', 'actions' => ['view', 'export'], 'planned' => true],
+                'gross-profit' => ['label' => 'Laba kotor', 'actions' => ['view', 'export']],
+                'cashiers' => ['label' => 'Kinerja kasir', 'actions' => ['view', 'export']],
             ],
         ],
 

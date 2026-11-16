@@ -6,6 +6,7 @@
 */
 
 use App\Http\Controllers\LaporanController;
+use App\Http\Controllers\Reports\BusinessReportController;
 use App\Http\Controllers\Reports\StockReportController;
 use Illuminate\Support\Facades\Route;
 
@@ -22,3 +23,14 @@ Route::middleware('permission:reports.stock.view')->group(function () {
 Route::get('laporan/stok/{report}/ekspor', [StockReportController::class, 'export'])
     ->whereIn('report', ['nilai-persediaan', 'perputaran', 'lambat-mati', 'kartu-batch'])
     ->middleware('permission:reports.stock.export')->name('reports.stock.export');
+
+// ---- Laporan pembelian, laba kotor, kinerja kasir (Fase 19). Ekspor: satu route per laporan supaya izinnya terpisah. ----
+Route::get('laporan/pembelian', [BusinessReportController::class, 'purchases'])->middleware('permission:reports.purchases.view')->name('reports.purchases');
+Route::get('laporan/pembelian/ekspor', [BusinessReportController::class, 'export'])->defaults('report', 'pembelian')
+    ->middleware('permission:reports.purchases.export')->name('reports.purchases.export');
+Route::get('laporan/laba-kotor', [BusinessReportController::class, 'grossProfit'])->middleware('permission:reports.gross-profit.view')->name('reports.gross-profit');
+Route::get('laporan/laba-kotor/ekspor', [BusinessReportController::class, 'export'])->defaults('report', 'laba-kotor')
+    ->middleware('permission:reports.gross-profit.export')->name('reports.gross-profit.export');
+Route::get('laporan/kinerja-kasir', [BusinessReportController::class, 'cashiers'])->middleware('permission:reports.cashiers.view')->name('reports.cashiers');
+Route::get('laporan/kinerja-kasir/ekspor', [BusinessReportController::class, 'export'])->defaults('report', 'kinerja-kasir')
+    ->middleware('permission:reports.cashiers.export')->name('reports.cashiers.export');
