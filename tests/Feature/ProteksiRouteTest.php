@@ -15,13 +15,13 @@ class ProteksiRouteTest extends TestCase
 {
     /**
      * Route login tanpa middleware permission, dengan alasan:
-     * dashboard (isi sesuai izin), pencarian & segera-hadir & ui-kit (izin dicek di controller),
+     * dashboard (isi sesuai izin) & susunan widget dashboard milik sendiri, pencarian & segera-hadir & ui-kit (izin dicek di controller),
      * profil & notifikasi (data milik sendiri), pilihan cabang aktif (preferensi tampilan milik sendiri),
      * persetujuan (penyetuju tiap tahap diperiksa ApprovalService), lampiran (izin dokumennya
      * dicek di AttachmentController), ekspor saya (berkas milik sendiri), logout.
      */
     private const TANPA_MIDDLEWARE_IZIN = [
-        'dashboard', 'search', 'coming-soon', 'dev.ui-kit',
+        'dashboard', 'dashboard.customize', 'dashboard.customize.update', 'dashboard.customize.reset', 'search', 'coming-soon', 'dev.ui-kit',
         'profile.edit', 'profile.update', 'profile.password', 'profile.notifications', 'current-branch.update', 'logout',
         'notifications.index', 'notifications.feed', 'notifications.read-all', 'notifications.open', 'notifications.read',
         'approvals.index', 'approvals.approve', 'approvals.reject', 'approvals.cancel',

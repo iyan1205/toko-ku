@@ -201,10 +201,11 @@ class DashboardTest extends TestCase
         $this->assertNotNull($data['lowStock']);
     }
 
-    public function test_peran_tanpa_bagian_dashboard_melihat_pintasan_modul(): void
+    public function test_hrd_melihat_widget_sdm_dan_pintasan_modul_tanpa_penjualan(): void
     {
         $this->actingAs($this->buatPengguna(RoleName::Hrd))->get(route('dashboard'))
             ->assertOk()
+            ->assertSee('Kehadiran hari ini')
             ->assertSee('Absensi')
             ->assertDontSee('Penjualan hari ini')
             ->assertDontSee('Perlu diisi ulang');

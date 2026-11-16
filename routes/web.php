@@ -4,6 +4,7 @@ use App\Http\Controllers\Approval\ApprovalController;
 use App\Http\Controllers\ComingSoonController;
 use App\Http\Controllers\CurrentBranchController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DashboardLayoutController;
 use App\Http\Controllers\Dev\UiKitController;
 use App\Http\Controllers\Documents\AttachmentController;
 use App\Http\Controllers\ExportFileController;
@@ -23,6 +24,11 @@ Route::redirect('/', '/dashboard');
 
 Route::middleware('auth')->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
+
+    // Susunan widget dashboard milik sendiri (widget yang tampil tetap disaring hak akses).
+    Route::get('dashboard/atur', [DashboardLayoutController::class, 'edit'])->name('dashboard.customize');
+    Route::put('dashboard/atur', [DashboardLayoutController::class, 'update'])->name('dashboard.customize.update');
+    Route::delete('dashboard/atur', [DashboardLayoutController::class, 'reset'])->name('dashboard.customize.reset');
 
     // Pencarian global di topbar (JSON). Hasil disaring sesuai hak akses.
     Route::get('pencarian', SearchController::class)->middleware('throttle:60,1')->name('search');

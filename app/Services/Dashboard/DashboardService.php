@@ -92,7 +92,7 @@ class DashboardService
      *
      * @return list<array{date: string, label: string, title: string, total: float, count: int}>
      */
-    private function dailySales(int $days, ?int $cashierId, CarbonImmutable $today): array
+    public function dailySales(int $days, ?int $cashierId, CarbonImmutable $today): array
     {
         $from = $today->subDays($days - 1);
         $rows = (new LaporanPenjualan($from->startOfDay(), $today->endOfDay(), $cashierId))->harian()->keyBy('tanggal');
@@ -116,7 +116,7 @@ class DashboardService
      * @param  list<array{total: float, count: int}>  $daily
      * @return array{today_total: float, today_count: int, yesterday_total: float, average: float}
      */
-    private function salesSummary(array $daily): array
+    public function salesSummary(array $daily): array
     {
         $today = $daily[count($daily) - 1];
         $yesterday = $daily[count($daily) - 2] ?? ['total' => 0.0, 'count' => 0];
@@ -130,14 +130,14 @@ class DashboardService
     }
 
     /** @return Collection<int, array<string, mixed>> */
-    private function topProducts(int $days, CarbonImmutable $today): Collection
+    public function topProducts(int $days, CarbonImmutable $today): Collection
     {
         return (new LaporanPenjualan($today->subDays($days - 1)->startOfDay(), $today->endOfDay()))
             ->produkTeratas(self::TOP_PRODUCTS_LIMIT);
     }
 
     /** @return Collection<int, Sale> termasuk yang dibatalkan (ditandai di tampilan) */
-    private function recentSales(?User $cashier): Collection
+    public function recentSales(?User $cashier): Collection
     {
         return Sale::query()
             ->with(['customer:id,name', 'user:id,name'])
@@ -149,7 +149,7 @@ class DashboardService
     }
 
     /** @return array{count: int, items: Collection<int, Product>} */
-    private function lowStock(): array
+    public function lowStock(): array
     {
         return [
             'count' => Product::query()->needsRestock()->count(),
@@ -167,7 +167,7 @@ class DashboardService
      *
      * @return array{overdue_total: float, overdue_count: int, upcoming_total: float, upcoming_count: int}
      */
-    private function payables(CarbonImmutable $today): array
+    public function payables(CarbonImmutable $today): array
     {
         $open = fn () => Purchase::query()
             ->where('status', PurchaseStatus::Completed->value)
