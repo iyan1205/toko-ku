@@ -7,6 +7,7 @@
 
 use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\Reports\BusinessReportController;
+use App\Http\Controllers\Reports\ReportBuilderController;
 use App\Http\Controllers\Reports\ScheduledReportController;
 use App\Http\Controllers\Reports\StockReportController;
 use Illuminate\Support\Facades\Route;
@@ -47,3 +48,10 @@ Route::prefix('laporan/terjadwal')->name('reports.schedules.')->group(function (
     Route::post('{scheduledReport}/kirim', [ScheduledReportController::class, 'send'])
         ->middleware(['permission:reports.schedules.view', 'throttle:10,1'])->name('send');
 });
+
+// ---- Laporan kustom (report builder): sumber & kolom dari config/report-builder.php; favorit milik sendiri. ----
+Route::get('laporan/kustom', [ReportBuilderController::class, 'index'])->middleware('permission:reports.builder.view')->name('reports.builder');
+Route::get('laporan/kustom/ekspor', [ReportBuilderController::class, 'export'])->middleware('permission:reports.builder.export')->name('reports.builder.export');
+Route::post('laporan/kustom/favorit', [ReportBuilderController::class, 'store'])->middleware('permission:reports.builder.create')->name('reports.builder.saved.store');
+Route::get('laporan/kustom/favorit/{savedReport}', [ReportBuilderController::class, 'show'])->middleware('permission:reports.builder.view')->name('reports.builder.saved.show');
+Route::delete('laporan/kustom/favorit/{savedReport}', [ReportBuilderController::class, 'destroy'])->middleware('permission:reports.builder.create')->name('reports.builder.saved.destroy');

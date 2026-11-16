@@ -237,6 +237,8 @@ return [
                         'description' => 'Jumlah transaksi, omzet, dan selisih setoran per kasir.'],
                     ['key' => 'reports-schedules', 'label' => 'Laporan Terjadwal', 'route' => 'reports.schedules.index', 'active' => 'reports.schedules.*', 'permission' => 'reports.schedules.view',
                         'description' => 'Kirim laporan otomatis lewat email harian, mingguan, atau bulanan dalam PDF/Excel.'],
+                    ['key' => 'reports-builder', 'label' => 'Laporan Kustom', 'route' => 'reports.builder', 'active' => 'reports.builder*', 'permission' => 'reports.builder.view',
+                        'description' => 'Susun laporan sendiri: sumber data, kolom, filter, pengelompokan; simpan sebagai favorit.'],
                 ],
             ],
         ],

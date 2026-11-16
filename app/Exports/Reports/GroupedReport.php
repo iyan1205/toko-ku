@@ -97,7 +97,7 @@ abstract class GroupedReport extends ListExport implements WithEvents
     }
 
     /** Ekspresi bulan "YYYY-MM" sesuai driver basis data. */
-    protected static function monthSql(string $column): string
+    public static function monthSql(string $column): string
     {
         return DB::connection()->getDriverName() === 'sqlite'
             ? "strftime('%Y-%m', {$column})"

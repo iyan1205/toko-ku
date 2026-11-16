@@ -158,6 +158,8 @@ return [
                 'cashiers' => ['label' => 'Kinerja kasir', 'actions' => ['view', 'export']],
                 // Laporan terjadwal milik sendiri; laporan yang bisa dipilih tetap butuh izin ekspor laporannya.
                 'schedules' => ['label' => 'Laporan terjadwal (email)', 'actions' => ['view', 'create', 'update', 'delete']],
+                // Laporan kustom: create = simpan favorit. Tiap sumber data tetap butuh izin modulnya.
+                'builder' => ['label' => 'Laporan kustom (report builder)', 'actions' => ['view', 'create', 'export']],
             ],
         ],
 
