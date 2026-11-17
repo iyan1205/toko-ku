@@ -13,7 +13,7 @@ use App\Enums\StockMovementType;
 | filternya selalu di-bind sebagai parameter. Lihat App\Exports\Reports\ReportBuilderExport.
 |
 |   permission : izin untuk memakai sumber ini (selain reports.builder.view)
-|   table      : tabel utama + alias; joins: [tabel, alias, kolom kiri, kolom kanan] (left join)
+|   table      : tabel utama + alias; joins: [tabel, alias, kolom kiri, kolom kanan, 'inner'?] (bawaan left join)
 |   key        : kunci baris (pemutus urutan); branch: kolom cabang (disaring cabang aktif)
 |   date       : kolom tanggal untuk periode dari–sampai dan pengelompokan per hari/bulan
 |   where      : syarat tetap (SQL tanpa input pengguna)
@@ -55,7 +55,7 @@ return [
         'penjualan-item' => [
             'label' => 'Penjualan (per produk terjual)', 'permission' => 'reports.sales.view',
             'table' => ['sale_items', 'si'], 'key' => 'si.id', 'branch' => 's.branch_id', 'date' => 's.sold_at',
-            'joins' => [['sales', 's', 'si.sale_id', 's.id'], ['products', 'p', 'si.product_id', 'p.id'], ['categories', 'cat', 'p.category_id', 'cat.id'],
+            'joins' => [['sales', 's', 'si.sale_id', 's.id', 'inner'], ['products', 'p', 'si.product_id', 'p.id'], ['categories', 'cat', 'p.category_id', 'cat.id'],
                 ['users', 'u', 's.user_id', 'u.id'], ['warehouses', 'w', 's.warehouse_id', 'w.id']],
             'columns' => [
                 'nomor' => ['label' => 'Nomor transaksi', 'sql' => 's.number', 'type' => 'text'],
@@ -124,7 +124,7 @@ return [
         'mutasi-stok' => [
             'label' => 'Mutasi stok', 'permission' => 'inventory.stock-card.view',
             'table' => ['stock_movements', 'm'], 'key' => 'm.id', 'branch' => 'm.branch_id', 'date' => 'm.created_at',
-            'joins' => [['products', 'p', 'm.product_id', 'p.id'], ['warehouses', 'w', 'm.warehouse_id', 'w.id'], ['users', 'u', 'm.user_id', 'u.id']],
+            'joins' => [['products', 'p', 'm.product_id', 'p.id', 'inner'], ['warehouses', 'w', 'm.warehouse_id', 'w.id'], ['users', 'u', 'm.user_id', 'u.id']],
             'columns' => [
                 'waktu' => ['label' => 'Waktu', 'sql' => 'm.created_at', 'type' => 'datetime'],
                 'jenis' => ['label' => 'Jenis mutasi', 'sql' => 'm.type', 'type' => 'text', 'group' => true, 'enum' => StockMovementType::class],

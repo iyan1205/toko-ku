@@ -257,6 +257,7 @@ class ApprovalService
             $supervisor = null;
         }
 
+        $flow->loadMissing('steps.role', 'steps.user');
         $steps = $flow->steps->map(function (ApprovalStep $step) use ($flow, $supervisor) {
             if ($step->approverLabel() === null) {
                 throw new AturanBisnisException("Alur persetujuan \"{$flow->name}\" tahap {$step->sequence} ({$step->name}) belum punya penyetuju. Perbaiki di Pengaturan → Alur Persetujuan.");

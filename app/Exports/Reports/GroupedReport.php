@@ -3,6 +3,7 @@
 namespace App\Exports\Reports;
 
 use App\Exports\Concerns\AppendsTotalRow;
+use App\Exports\Concerns\PaginatesAggregates;
 use App\Exports\ListExport;
 use App\Models\Category;
 use App\Models\ReportRow;
@@ -11,6 +12,7 @@ use App\Support\CurrentBranch;
 use App\Support\Format;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Concerns\WithEvents;
 
@@ -24,7 +26,7 @@ use Maatwebsite\Excel\Concerns\WithEvents;
  */
 abstract class GroupedReport extends ListExport implements WithEvents
 {
-    use AppendsTotalRow;
+    use AppendsTotalRow, PaginatesAggregates;
 
     /** @var array<string, float>|null */
     protected ?array $totals = null;
@@ -177,6 +179,21 @@ abstract class GroupedReport extends ListExport implements WithEvents
         }
 
         return $this->totals = $totals;
+    }
+
+    protected function totalsFromRows(Collection $rows): array
+    {
+        $totals = ['rows' => (float) $rows->count()];
+        foreach (array_keys($this->aggregates()) as $alias) {
+            $totals[$alias] = round((float) $rows->sum(fn ($row) => (float) $row->{$alias}), 2);
+        }
+
+        return $totals;
+    }
+
+    protected function aggregateRowCountKey(): string
+    {
+        return 'rows';
     }
 
     /** Persentase a ÷ b (satu desimal), null bila b nol. */

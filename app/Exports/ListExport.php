@@ -12,6 +12,7 @@ use App\Support\QueueHealth;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Closure;
 use DateTimeInterface;
+use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -137,6 +138,20 @@ abstract class ListExport implements FromQuery, ShouldAutoSize, WithHeadings, Wi
     public function paginate(int $perPage = 15): LengthAwarePaginator
     {
         return $this->query()->paginate($perPage)->withQueryString();
+    }
+
+    /**
+     * Pagination berbasis cursor untuk tabel yang terus bertambah (mutasi stok, jurnal, log): tanpa COUNT(*)
+     * dan tanpa OFFSET besar, jadi halaman ke-1.000 secepat halaman pertama. Hanya Sebelumnya/Berikutnya.
+     * Urutan lewat closure (misal subquery nama pelanggan) tidak bisa dipakai cursor, jadi memakai paginate().
+     */
+    public function cursorPaginate(int $perPage = 15): LengthAwarePaginator|CursorPaginator
+    {
+        if ($this->sort !== null && ! is_string($this->sorts()[$this->sort])) {
+            return $this->paginate($perPage);
+        }
+
+        return $this->query()->cursorPaginate($perPage)->withQueryString();
     }
 
     public function download(string $format): Response

@@ -1,18 +1,18 @@
 # Roadmap Toko-ku
 
-Status per 14 Nov 2026, setelah Fase 16 selesai (inventori lanjutan dan laporan stok). Rincian keputusan dan rencana tiap fase ada di [AUDIT.md](AUDIT.md); spesifikasi di [REDESIGN-TOKOKU.md](REDESIGN-TOKOKU.md), rencana Fase 8–19 di `ROADMAP-ENTERPRISE-TOKOKU.md`. Cara deploy, queue worker, dan scheduler: [DEPLOY.md](DEPLOY.md).
+Status per 16 Nov 2026, setelah Fase 19 poin 1–4 (dashboard per peran, laporan lanjutan, laporan terjadwal, laporan kustom, performa). Rincian keputusan dan rencana tiap fase ada di [AUDIT.md](AUDIT.md); spesifikasi di [REDESIGN-TOKOKU.md](REDESIGN-TOKOKU.md), rencana Fase 8–19 di `ROADMAP-ENTERPRISE-TOKOKU.md`. Cara deploy, queue worker, dan scheduler: [DEPLOY.md](DEPLOY.md).
 
 ## Ringkasan
 
 | Modul | Status | Catatan singkat |
 |---|---|---|
-| Dashboard | Jadi | KPI, grafik 7/30 hari, terlaris, stok menipis, hutang jatuh tempo, sesuai hak akses |
+| Dashboard | Jadi | Widget per peran (Pemilik, Admin, Akuntan, HRD, Staf Gudang, Purchasing, Kasir); tiap pengguna bisa memilih & mengurutkan widgetnya |
 | Kasir (POS) | Jadi | Layar kasir baru, split bayar, pajak, sesi kasir, retur, piutang, faktur penjualan manual, pelunasan gabungan, umur & kartu piutang |
 | Inventori | Jadi | Multi-gudang, transfer, opname draft → selesai, kartu stok |
 | Pembelian | Jadi | PO → penerimaan parsial → faktur & hutang, retur, tagihan manual, pembayaran gabungan, jadwal, umur & kartu hutang |
 | Akuntansi | Jadi | Bagan akun, saldo awal, jurnal umum & berulang, jurnal otomatis, buku besar, neraca saldo, cost center, kas & bank, rekonsiliasi, giro, aset tetap & penyusutan, anggaran, PPN & PPh 23/4(2), laporan keuangan, tutup buku |
 | SDM | Sebagian | Data karyawan lengkap, kontrak & mutasi, bagan organisasi, dokumen, offboarding, absensi, jadwal, shift, cuti, Layanan Mandiri (lembur, reimbursement). Penggajian belum |
-| Laporan | Sebagian | Laporan penjualan ada. Pembelian, stok, laba kotor, kinerja kasir belum |
+| Laporan | Jadi | Penjualan, pembelian, stok, laba kotor, kinerja kasir, laporan terjadwal lewat email, laporan kustom (report builder) |
 | Pengguna & Hak Akses | Jadi | Peran dinamis, matriks izin, akses cabang per pengguna, log aktivitas, profil |
 | Pengaturan | Jadi | Profil toko, cabang, pajak, metode bayar, struk, penomoran, kasir, akuntansi, alur persetujuan, sistem, backup |
 | Fondasi lintas modul | Jadi | Data per cabang, persetujuan berjenjang, notifikasi, lampiran, status dokumen, kunci periode, impor/ekspor massal, queue & scheduler |
@@ -118,6 +118,13 @@ Menu yang belum jadi tetap tampil dengan label **Segera Hadir** (diatur di `conf
 - Mesin persetujuan kini punya penyetuju **Atasan langsung pengaju** (cuti, lembur, reimbursement, koreksi absensi) dan kondisi berformat angka/pilihan (bukan hanya Rupiah).
 - Absensi dan jadwal kini dicatat per karyawan (`employee_id`); layar lama berbasis akun login tetap berjalan.
 
+### Laporan, dashboard, dan performa (Fase 19 poin 1–4)
+- **Laporan Pembelian** (per supplier/produk/kategori/tanggal/bulan), **Laba Kotor** (per produk/kategori/kasir/tanggal/bulan), **Kinerja Kasir** (transaksi, rata-rata, diskon, pembatalan, retur, selisih kas sesi). Nilai penjualan/pembelian dibagi per baris dari total dokumen di luar pajak (diskon dan biaya lain ikut terbagi), retur dihitung pada tanggal disetujui seperti jurnalnya. Semua bisa diekspor Excel (dengan baris total) dan PDF.
+- **Dashboard per peran**: 23 widget di `config/dashboard.php` dengan susunan bawaan per peran (Staf Gudang = kepala gudang). Tombol **Atur dashboard**: centang widget, urutkan naik/turun, kembalikan ke bawaan. Widget hanya tampil bila pengguna punya izinnya; angkanya memakai laporan yang sama dengan menu Laporan.
+- **Laporan Terjadwal** (Laporan → Laporan Terjadwal): laporan + filter + periode relatif (kemarin, minggu lalu, bulan lalu, ...), harian/mingguan/bulanan pada jam tertentu, Excel/PDF, ke beberapa email. Dikirim perintah `laporan:kirim-terjadwal` (scheduler tiap 5 menit) lewat queue, atau langsung bila worker belum hidup. Izin ekspor pembuat diperiksa setiap kirim; gagal kirim dicatat dan pembuat diberi notifikasi. Tombol **Kirim sekarang** untuk menguji.
+- **Laporan Kustom** (report builder): sumber data penjualan per transaksi, penjualan per produk, pembelian, produk & stok, mutasi stok; pilih kolom, periode, sampai 5 filter, dan pengelompokan (per kolom atau per hari/bulan). Simpan sebagai **favorit** milik sendiri. Semua SQL dari daftar putih `config/report-builder.php`.
+- **Performa**: menu sidebar tidak lagi memeriksa izin satu per satu lewat Gate (±33 ms → 1–5 ms per halaman), index komposit untuk tabel besar, pagination cursor di mutasi stok / jurnal umum / log aktivitas, ringkasan daftar penjualan dalam satu query, laporan berkelompok tidak mengulang agregasi untuk jumlah baris, perbaikan N+1 (form resep, rekonsiliasi bank, alur persetujuan, jurnal berulang). Di `APP_ENV=local`, lazy loading dalam perulangan dicatat ke log. Uji beban: `php artisan dev:data-dummy --transaksi=1000000 --mutasi` lalu `php artisan dev:benchmark` (keduanya ditolak di production).
+
 ### Fondasi enterprise (Fase 8)
 - **Data per cabang**: tabel `companies` (perusahaan utama) dan `company_id`/`branch_id` di 12 tabel transaksi. Data lama diisi dari cabang gudangnya atau dokumen asalnya. Trait `BelongsToBranch` + `BranchScope` menyaring data ke cabang aktif di topbar; pilihan "Semua cabang"; akses cabang per pengguna (Pengguna → ubah → Akses cabang). Selama toko punya satu cabang, data tidak disaring.
 - **Persetujuan berjenjang**: Pengaturan → Alur Persetujuan (jenis dokumen, kondisi nilai seperti "total lebih dari Rp 5.000.000", cabang, prioritas, tahap per peran atau pengguna). Halaman **Persetujuan Saya** (menunggu saya, pengajuan saya, keputusan saya) dan panel persetujuan di halaman dokumen. Dipakai purchase order dan jurnal manual. Pengaju tidak bisa menyetujui sendiri kecuali diizinkan alurnya. Tahap disalin saat diajukan, jadi mengubah alur tidak mengganggu pengajuan yang berjalan.
@@ -149,8 +156,11 @@ Menu yang belum jadi tetap tampil dengan label **Segera Hadir** (diatur di `conf
 - Lembur dan reimbursement yang disetujui belum dibayar otomatis: upah lembur dihitung di Fase 13/14, reimbursement dibayar lewat Kas & Bank (atau penggajian nanti).
 - Absensi dari Layanan Mandiri belum memeriksa radius lokasi atau foto selfie (Fase 13).
 
-### Laporan
-- Laporan Pembelian (per supplier, produk, periode), Laporan Stok (per gudang, nilai persediaan), Laba Kotor, Kinerja Kasir.
+### Laporan & performa (sisa Fase 19)
+- Fase 19 poin 5–7 (mode offline kasir/PWA, CI & Larastan & monitoring, panduan pengguna) belum dikerjakan.
+- Laporan dihitung langsung dari transaksi. Dengan 1 juta transaksi, laporan bulanan tetap cepat, tetapi rentang setahun penuh (laba kotor per bulan, laporan kustom per bulan) butuh beberapa detik. Bila perlu lebih cepat: tabel ringkasan harian yang diisi job malam.
+- Pengecekan izin `@can` di halaman tetap lewat spatie/permission (±0,3 ms per cek); hanya menu sidebar yang memakai himpunan izin sekali hitung.
+- Laporan terjadwal memakai cabang yang dipilih pembuat saat jadwal disimpan; mengubahnya = simpan ulang jadwal dari cabang yang diinginkan.
 
 ### Fondasi (lanjutan Fase 8)
 - Server: queue worker (systemd) dan cron scheduler belum dipasang (jurnal berulang, balik otomatis, dan backup harian butuh scheduler); email masih `MAIL_MAILER=log`; batas unggah PHP 2 MB. Langkahnya di [DEPLOY.md](DEPLOY.md).
@@ -167,6 +177,7 @@ Menu yang belum jadi tetap tampil dengan label **Segera Hadir** (diatur di `conf
 - Semua perubahan stok lewat `StockService::catat()` dengan gudang; cek konsistensi dengan `php artisan stok:periksa`.
 - Semua jurnal lewat `App\Services\Accounting\JournalService`; jurnal otomatis lewat `AutoJournalService` (idempoten per dokumen + kejadian).
 - Event antar modul memakai `ShouldDispatchAfterCommit`. Pembayaran yang dibuat bersamaan dengan transaksinya dikirim dengan `atCheckout = true` dan sudah termasuk jurnal transaksinya.
+- Laporan berkelompok: turunan `App\Exports\Reports\GroupedReport` (baris agregat = model `ReportRow` lewat `fromSub`, jadi tetap ListExport). Tabel besar yang terus bertambah: `ListExport::cursorPaginate()`.
 - Nama index/constraint MySQL maksimal 64 karakter (dicek `SkemaDatabaseTest`, karena test memakai SQLite).
 - Model transaksi baru memakai `BelongsToBranch`. Query internal yang harus melihat semua cabang (cek nomor dokumen, jurnal otomatis, sesi kasir) memakai `withoutGlobalScope(BranchScope::class)`; query builder dengan `join` menyaring cabang sendiri lewat `CurrentBranch::scopeIds()`.
 - Dokumen yang butuh persetujuan: trait `HasApproval` + `config/approval.php`. Lampiran: `HasAttachments` + `config/attachments.php`. Impor: turunan `App\Imports\ImportDefinition` + `config/imports.php`. Notifikasi: turunan `App\Notifications\AppNotification` + `config/notification-types.php`.

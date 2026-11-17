@@ -6,6 +6,7 @@ use App\Enums\CashSessionStatus;
 use App\Enums\PurchaseStatus;
 use App\Enums\SaleReturnStatus;
 use App\Exports\Concerns\AppendsTotalRow;
+use App\Exports\Concerns\PaginatesAggregates;
 use App\Exports\ListExport;
 use App\Models\User;
 use App\Models\Warehouse;
@@ -13,6 +14,7 @@ use App\Support\CurrentBranch;
 use App\Support\Format;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Concerns\WithEvents;
 
@@ -28,7 +30,7 @@ use Maatwebsite\Excel\Concerns\WithEvents;
  */
 class CashierPerformanceExport extends ListExport implements WithEvents
 {
-    use AppendsTotalRow;
+    use AppendsTotalRow, PaginatesAggregates;
 
     /** @var array<string, float>|null */
     private ?array $totals = null;
@@ -174,6 +176,21 @@ class CashierPerformanceExport extends ListExport implements WithEvents
         }
 
         return $this->totals = $totals;
+    }
+
+    protected function totalsFromRows(Collection $rows): array
+    {
+        $totals = ['cashiers' => (float) $rows->count()];
+        foreach (self::SUMS as $column) {
+            $totals[$column] = round((float) $rows->sum(fn ($row) => (float) $row->{$column}), 2);
+        }
+
+        return $totals;
+    }
+
+    protected function aggregateRowCountKey(): string
+    {
+        return 'cashiers';
     }
 
     public function totalRow(): array

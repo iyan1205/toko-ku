@@ -27,7 +27,7 @@ class SendScheduledReports extends Command
         $queue = QueueHealth::canQueue();
         $count = 0;
 
-        ScheduledReport::query()->due($now)->orderBy('next_run_at')->each(function (ScheduledReport $schedule) use ($reports, $now, $queue, &$count) {
+        ScheduledReport::query()->with('user')->due($now)->orderBy('next_run_at')->each(function (ScheduledReport $schedule) use ($reports, $now, $queue, &$count) {
             $runAt = CarbonImmutable::parse($schedule->next_run_at);
             $schedule->forceFill(['next_run_at' => $reports->nextRun($schedule, $now)])->save();
             $job = new SendScheduledReport($schedule, $runAt->toDateTimeString());

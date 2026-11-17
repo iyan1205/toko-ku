@@ -101,7 +101,7 @@ class StockController extends Controller
         $filter = $this->movementFilter($request);
 
         return view('inventory.stock.movements', [
-            'mutasi' => StockMovementsExport::fromRequest($request, $filter)->paginate(20),
+            'mutasi' => StockMovementsExport::fromRequest($request, $filter)->cursorPaginate(20),
             'produkDipilih' => isset($filter['produk']) ? Product::withTrashed()->find($filter['produk']) : null,
             'gudang' => Warehouse::query()->inCurrentBranch()->ordered()->get(['id', 'name']),
             'jenis' => StockMovementType::cases(),

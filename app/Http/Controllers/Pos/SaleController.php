@@ -35,7 +35,10 @@ class SaleController extends Controller
 
         $filter = $this->filter($request);
         $list = SalesExport::fromRequest($request, $filter);
-        $aktif = Sale::query()->filter($filter)->selesai();
+        // Satu kali scan untuk keempat angka ringkasan (bukan empat query terpisah).
+        $aktif = Sale::query()->filter($filter)->selesai()->toBase()
+            ->selectRaw('COUNT(*) as jumlah, COALESCE(SUM(grand_total), 0) as omzet, COALESCE(SUM(returned_amount), 0) as retur, COALESCE(SUM(balance), 0) as piutang')
+            ->first();
 
         return view('sales.index', [
             'list' => $list,
@@ -45,10 +48,10 @@ class SaleController extends Controller
             'methods' => collect(PaymentMethod::cases())->mapWithKeys(fn (PaymentMethod $m) => [$m->value => $m->label()]),
             'hanyaMilikSendiri' => $this->ownOnly($request),
             'ringkasan' => [
-                'omzet' => (float) (clone $aktif)->sum('grand_total'),
-                'jumlah' => (clone $aktif)->count(),
-                'retur' => (float) (clone $aktif)->sum('returned_amount'),
-                'piutang' => (float) (clone $aktif)->sum('balance'),
+                'omzet' => (float) $aktif->omzet,
+                'jumlah' => (int) $aktif->jumlah,
+                'retur' => (float) $aktif->retur,
+                'piutang' => (float) $aktif->piutang,
             ],
         ]);
     }

@@ -92,6 +92,7 @@ class BankReconciliationService
 
         DB::transaction(function () use ($statement, $tolerance, $user, &$matched) {
             foreach ($statement->lines()->whereNull('journal_line_id')->get() as $line) {
+                $line->setRelation('statement', $statement);
                 $candidate = $this->candidates($line, $tolerance, exact: true)->first();
                 if ($candidate !== null) {
                     $this->attach($line, $candidate->id, 'auto', $user);

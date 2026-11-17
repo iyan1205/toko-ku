@@ -122,6 +122,7 @@ supaya pemakaian memori tetap kecil.
 | Tanggal 1, 00:40 | Penyusutan aset tetap bulan lalu (`aset:penyusutan`, bisa juga `--periode=2026-10`) |
 | 00:50 | SDM: mutasi/promosi yang tanggal efektifnya tiba dan offboarding yang jatuh tempo (`sdm:proses-harian`) |
 | 07:05 | Pengingat kontrak kerja dan dokumen karyawan yang akan berakhir (`sdm:pengingat`) |
+| Setiap 5 menit | Laporan terjadwal yang sudah waktunya, dikirim lewat email (`laporan:kirim-terjadwal`) |
 | 01:30 | Backup database (`backup:database`, menyimpan 14 berkas terbaru) |
 | 02:00 | Hapus log aktivitas > 365 hari (`activitylog:clean`) |
 | 02:15 | Hapus hasil impor > 30 hari dan berkas ekspor kedaluwarsa (`model:prune`) |
@@ -205,6 +206,20 @@ setelah 7 hari.
   (Chrome Android). Scanner USB/Bluetooth tetap bisa dipakai di semua browser.
 - Transfer antar cabang yang sudah selesai sebelum deploy tidak berubah; transfer baru antar cabang perlu
   diterima di gudang tujuan.
+
+## 5d. Catatan Fase 19 (laporan, dashboard, performa)
+
+- 4 migration aditif: `dashboard_layouts`, `scheduled_reports`, `saved_reports`, dan index komposit
+  (`sales`, `stock_movements`, `purchases`, `sale_returns`, `purchase_returns`, `journals`, `activity_log`).
+  Pada tabel besar MySQL/MariaDB membuat index secara online; dengan jutaan baris prosesnya bisa
+  beberapa puluh detik.
+- Jalankan `php artisan db:seed --class=RolePermissionSeeder` untuk izin baru `reports.schedules.*` dan
+  `reports.builder.*` (peran yang sudah diatur tidak ditimpa).
+- Laporan terjadwal butuh scheduler (cron) dan email yang benar (bagian 4); dengan `MAIL_MAILER=log`
+  email hanya tertulis di log. Queue worker disarankan supaya pembuatan PDF/Excel tidak menahan scheduler.
+- Uji performa di salinan database (bukan production): `php artisan dev:data-dummy --transaksi=1000000 --mutasi`,
+  `php artisan dev:benchmark`, lalu `php artisan dev:data-dummy --hapus`. Kedua perintah menolak berjalan
+  bila `APP_ENV=production`.
 
 ## 6. Kembali ke versi sebelumnya
 

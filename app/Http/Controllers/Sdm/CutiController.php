@@ -193,7 +193,7 @@ class CutiController extends Controller
 
         $catatan = $request->validate(['catatan' => ['nullable', 'string', 'max:255']])['catatan'] ?? null;
 
-        $cuti = $this->service->setujui($cuti, $request->user(), $catatan);
+        $cuti = $this->service->setujui($cuti, $request->user(), $catatan)->loadMissing('persetujuan.approver');
 
         $pesan = $cuti->status === StatusCuti::Disetujui
             ? "Pengajuan {$cuti->nomor} disetujui penuh dan tercatat di absensi."

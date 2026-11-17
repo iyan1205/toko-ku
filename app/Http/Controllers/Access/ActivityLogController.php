@@ -45,7 +45,7 @@ class ActivityLogController extends Controller
             ->when($filter['dari'] ?? null, fn ($q, $tanggal) => $q->whereDate('created_at', '>=', $tanggal))
             ->when($filter['sampai'] ?? null, fn ($q, $tanggal) => $q->whereDate('created_at', '<=', $tanggal))
             ->latest('id')
-            ->paginate(25)
+            ->cursorPaginate(25) // log terus bertambah: tanpa COUNT(*) dan OFFSET besar
             ->withQueryString();
 
         return view('access.activity-log.index', [

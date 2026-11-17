@@ -97,7 +97,7 @@ class RecurringJournalService
         $today ??= CarbonImmutable::today();
         $result = ['created' => 0, 'failed' => 0];
 
-        RecurringJournal::query()->withoutGlobalScope(BranchScope::class)->due($today->toDateString())->orderBy('id')
+        RecurringJournal::query()->withoutGlobalScope(BranchScope::class)->with(['creator', 'updater'])->due($today->toDateString())->orderBy('id')
             ->each(function (RecurringJournal $template) use ($today, &$result) {
                 $created = $this->run($template, $today);
                 $result['created'] += count($created);

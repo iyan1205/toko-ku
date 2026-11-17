@@ -3,6 +3,7 @@
 namespace App\Exports\Reports;
 
 use App\Exports\Concerns\AppendsTotalRow;
+use App\Exports\Concerns\PaginatesAggregates;
 use App\Exports\ListExport;
 use App\Models\ReportRow;
 use App\Services\Reports\ReportBuilder;
@@ -11,6 +12,7 @@ use App\Support\Format;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Concerns\WithEvents;
 
@@ -23,7 +25,7 @@ use Maatwebsite\Excel\Concerns\WithEvents;
  */
 class ReportBuilderExport extends ListExport implements WithEvents
 {
-    use AppendsTotalRow;
+    use AppendsTotalRow, PaginatesAggregates;
 
     /** @var array<string, float>|null */
     private ?array $totals = null;
@@ -73,8 +75,13 @@ class ReportBuilderExport extends ListExport implements WithEvents
         [$table, $alias] = $source['table'];
         $query = DB::table("{$table} as {$alias}");
 
-        foreach ($source['joins'] as [$joinTable, $joinAlias, $left, $right]) {
-            $query->leftJoin("{$joinTable} as {$joinAlias}", $left, '=', $right);
+        // Join kelima "inner" = induk yang pasti ada (misal transaksi dari baris penjualan), supaya
+        // saringan tanggal induk bisa memakai index-nya; selebihnya left join.
+        foreach ($source['joins'] as $join) {
+            [$joinTable, $joinAlias, $left, $right] = $join;
+            ($join[4] ?? 'left') === 'inner'
+                ? $query->join("{$joinTable} as {$joinAlias}", $left, '=', $right)
+                : $query->leftJoin("{$joinTable} as {$joinAlias}", $left, '=', $right);
         }
         foreach ($source['where'] ?? [] as $condition) {
             $query->whereRaw($condition);
@@ -226,13 +233,34 @@ class ReportBuilderExport extends ListExport implements WithEvents
         return array_map(fn (array $c) => ['label' => $c['label'], 'value' => $c['value'], 'type' => $c['type']], $this->resultColumns());
     }
 
+    /** @return list<string> kolom yang dijumlahkan di baris total (bukan rata-rata) */
+    private function summable(): array
+    {
+        return array_keys(array_filter($this->selected(), fn (array $c) => ($c['aggregate'] ?? null) === 'sum'));
+    }
+
+    protected function totalsFromRows(Collection $rows): array
+    {
+        $totals = ['rows' => (float) $rows->count(), 'source_rows' => (float) ($this->group() !== null ? $rows->sum(fn ($r) => (int) $r->row_count) : $rows->count())];
+        foreach ($this->summable() as $key) {
+            $totals[$key] = round((float) $rows->sum(fn ($r) => (float) $r->{"c_{$key}"}), 3);
+        }
+
+        return $totals;
+    }
+
+    protected function aggregateRowCountKey(): string
+    {
+        return 'rows';
+    }
+
     /** @return array<string, float> jumlah baris dan kolom yang dijumlahkan (bukan rata-rata) di seluruh hasil */
     public function totals(): array
     {
         if ($this->totals !== null) {
             return $this->totals;
         }
-        $summable = array_keys(array_filter($this->selected(), fn (array $c) => ($c['aggregate'] ?? null) === 'sum'));
+        $summable = $this->summable();
         $query = DB::query()->fromSub($this->baseQuery()->toBase(), 't')->selectRaw('COUNT(*) as result_rows');
         if ($this->group() !== null) {
             $query->selectRaw('COALESCE(SUM(row_count), 0) as source_rows');

@@ -34,7 +34,7 @@ class JournalController extends Controller
     public function index(Request $request): View
     {
         return view('accounting.journals.index', [
-            'journals' => JournalsExport::fromRequest($request, $this->filter($request))->paginate(20),
+            'journals' => JournalsExport::fromRequest($request, $this->filter($request))->cursorPaginate(20),
             'accounts' => Account::query()->where('is_header', false)->ordered()->get(['id', 'code', 'name']),
         ]);
     }

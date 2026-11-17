@@ -36,9 +36,11 @@ use App\Support\CurrentBranch;
 use App\Support\QueueHealth;
 use App\Support\SettingStore;
 use App\View\Composers\NavigationComposer;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -58,6 +60,14 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Pengaman N+1 (Fase 19): di APP_ENV=local, relasi yang dimuat malas di dalam perulangan dicatat ke log.
+        if ($this->app->isLocal()) {
+            Model::preventLazyLoading();
+            Model::handleLazyLoadingViolationUsing(fn (Model $model, string $relation) => Log::warning('Lazy loading (N+1): '.$model::class."::{$relation}", [
+                'url' => $this->app->runningInConsole() ? null : request()->fullUrl(),
+            ]));
+        }
+
         // Super Admin melewati semua pengecekan izin.
         Gate::before(fn (User $user) => $user->isSuperAdmin() ? true : null);
 
