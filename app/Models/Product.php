@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\StatusStok;
+use App\Models\Concerns\RecordsActivity;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -10,11 +11,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 
 class Product extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, RecordsActivity, SoftDeletes;
 
     /**
      * `stock` sengaja TIDAK ada di $fillable. Stok hanya boleh berubah lewat
@@ -29,11 +31,22 @@ class Product extends Model
         'purchase_price',
         'selling_price',
         'min_stock',
+        'track_batches',
+        'track_serials',
+        'is_bundle',
+        'type',
+        'is_purchasable',
+        'parent_id',
+        'variant_options',
+        'variant_values',
         'discount_percent',
         'photo',
         'description',
         'is_active',
     ];
+
+    /** Nilai bawaan kolom baru, supaya model baru (sebelum dimuat ulang) tidak menganggapnya berubah. */
+    protected $attributes = ['track_batches' => false, 'track_serials' => false, 'is_bundle' => false, 'type' => 'jual', 'is_purchasable' => true];
 
     protected function casts(): array
     {
@@ -44,13 +57,19 @@ class Product extends Model
             'min_stock' => 'decimal:3',
             'discount_percent' => 'decimal:2',
             'is_active' => 'boolean',
+            'track_batches' => 'boolean',
+            'track_serials' => 'boolean',
+            'is_bundle' => 'boolean',
+            'is_purchasable' => 'boolean',
+            'variant_options' => 'array',
+            'variant_values' => 'array',
         ];
     }
 
     /** Satu produk jual punya satu BOM aktif. */
     public function recipe(): HasOne
     {
-        return $this->hasOne(\App\Models\Recipe::class);
+        return $this->hasOne(Recipe::class);
     }
 
     public function category(): BelongsTo
@@ -61,6 +80,108 @@ class Product extends Model
     public function unit(): BelongsTo
     {
         return $this->belongsTo(Unit::class);
+    }
+
+    /** Stok per gudang. products.stock = jumlah seluruh baris ini. */
+    public function warehouseStocks(): HasMany
+    {
+        return $this->hasMany(WarehouseStock::class);
+    }
+
+    /** Stok di satu gudang (0 bila belum pernah ada mutasi di gudang itu). */
+    public function stockIn(Warehouse|int $warehouse): float
+    {
+        $id = $warehouse instanceof Warehouse ? $warehouse->getKey() : $warehouse;
+
+        return round((float) ($this->relationLoaded('warehouseStocks')
+            ? $this->warehouseStocks->firstWhere('warehouse_id', $id)?->quantity
+            : $this->warehouseStocks()->where('warehouse_id', $id)->value('quantity')), 3);
+    }
+
+    /** Satuan lain dengan konversi (DUS, PAK, ...). Satuan dasar = unit_id. */
+    public function units(): HasMany
+    {
+        return $this->hasMany(ProductUnit::class)->orderBy('factor');
+    }
+
+    /** Produk induk (untuk varian). */
+    public function parent(): BelongsTo
+    {
+        return $this->belongsTo(Product::class, 'parent_id')->withTrashed();
+    }
+
+    /** Varian produk induk ini (masing-masing produk sendiri dengan SKU/stok/harga). */
+    public function variants(): HasMany
+    {
+        return $this->hasMany(Product::class, 'parent_id')->orderBy('name');
+    }
+
+    /** Produk induk varian: hanya kerangka, tidak dijual/distok sendiri. */
+    public function isVariantParent(): bool
+    {
+        return ! empty($this->variant_options);
+    }
+
+    /** "M / Merah" */
+    public function variantLabel(): ?string
+    {
+        return empty($this->variant_values) ? null : implode(' / ', array_values($this->variant_values));
+    }
+
+    /**
+     * Komponen paket (dari resep/BOM): [produk, jumlah per satu paket].
+     *
+     * @return Collection<int, array{product: Product, quantity: float}>
+     */
+    public function bundleComponents(): Collection
+    {
+        if (! $this->is_bundle) {
+            return collect();
+        }
+        $this->loadMissing('recipe.items.product');
+
+        return ($this->recipe?->items ?? collect())->filter(fn ($i) => $i->product !== null && (float) $i->quantity > 0)
+            ->map(fn ($i) => ['product' => $i->product, 'quantity' => (float) $i->quantity / max((float) $this->recipe->yield_quantity, 0.0001)])->values();
+    }
+
+    /** Dijual di kasir (type jual). Bahan baku seperti karkas hanya dibeli/diolah. */
+    public function isSellable(): bool
+    {
+        return ($this->type ?? 'jual') === 'jual';
+    }
+
+    /** Produk olahan: punya resep berbahan dan bukan paket. Menambah stoknya (produksi) memakai bahan resep. */
+    public function isProduced(): bool
+    {
+        return ! $this->is_bundle && $this->recipe !== null && $this->recipe->items->isNotEmpty();
+    }
+
+    /** Bisa dibeli dari supplier (tampil di PO dan pembelian). */
+    public function scopePurchasable(Builder $query): Builder
+    {
+        return $query->where('is_purchasable', true);
+    }
+
+    /** Produk yang punya stok sendiri: bukan induk varian dan bukan paket. */
+    public function scopeStockable(Builder $query): Builder
+    {
+        return $query->whereNull('variant_options')->where('is_bundle', false);
+    }
+
+    /** Produk yang bisa dijual di kasir (paket boleh, induk varian tidak). */
+    public function scopeSellable(Builder $query): Builder
+    {
+        return $query->whereNull('variant_options');
+    }
+
+    public function lots(): HasMany
+    {
+        return $this->hasMany(StockLot::class);
+    }
+
+    public function serials(): HasMany
+    {
+        return $this->hasMany(ProductSerial::class);
     }
 
     public function stockMovements(): HasMany
@@ -122,6 +243,12 @@ class Product extends Model
         return $query->whereColumn('stock', '>', 'min_stock');
     }
 
+    /** Produk aktif yang perlu diisi ulang: stok menipis atau habis (stok <= stok minimum). */
+    public function scopeNeedsRestock(Builder $query): Builder
+    {
+        return $query->aktif()->stockable()->whereColumn('stock', '<=', 'min_stock');
+    }
+
     public function scopeCari(Builder $query, ?string $kata): Builder
     {
         if ($kata === null || trim($kata) === '') {
@@ -149,6 +276,26 @@ class Product extends Model
                 'aman' => $q->stokAman(),
                 default => $q,
             })
-            ->when($f['status'] ?? null, fn (Builder $q, $v) => $q->where('is_active', $v === 'aktif'));
+            ->when($f['status'] ?? null, fn (Builder $q, $v) => $q->where('is_active', $v === 'aktif'))
+            ->when($f['jenis'] ?? null, fn (Builder $q, $v) => match ($v) {
+                'olahan' => $q->where('is_purchasable', false),
+                default => $q->where('type', $v),
+            });
+    }
+
+    protected function activityLogName(): string
+    {
+        return 'inventori';
+    }
+
+    protected function activityLogLabel(): string
+    {
+        return 'Produk';
+    }
+
+    /** @return list<string> */
+    protected function activityLogAttributes(): array
+    {
+        return $this->getFillable();
     }
 }

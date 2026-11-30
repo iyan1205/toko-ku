@@ -5,6 +5,7 @@ Toko-ku adalah aplikasi manajemen toko (POS + back office) berbasis Laravel.
 Modul: Dashboard, Kasir, Inventori, Pembelian, Laporan, Akuntansi, SDM, Pengguna & Hak Akses, Pengaturan.
 Akuntansi dan SDM dibangun bertahap; strukturnya harus disiapkan sejak sekarang.
 Spesifikasi lengkap: docs/REDESIGN-TOKOKU.md. Hasil audit, keputusan, dan rencana fase: docs/AUDIT.md.
+Rencana Fase 8–19: docs/ROADMAP-ENTERPRISE-TOKOKU.md. Status modul: docs/ROADMAP.md. Deploy, queue, scheduler: docs/DEPLOY.md.
 
 ## Aturan kerja
 - Jangan merusak fitur yang sudah berjalan. Sebelum mengubah, baca dulu kode yang ada.
@@ -21,8 +22,35 @@ Spesifikasi lengkap: docs/REDESIGN-TOKOKU.md. Hasil audit, keputusan, dan rencan
 - Route per modul: routes/modules/{modul}.php, di-include dari routes/web.php, prefix & name sesuai modul.
 - Komponen UI reusable: resources/views/components/ui/* (Blade components).
 - Permission format: `{modul}.{fitur}.{aksi}` contoh `inventory.products.view`, `pos.transactions.create`.
+- Semua izin terdaftar di config/permission-matrix.php. Izin baru: tambahkan di katalog, lalu `php artisan db:seed --class=RolePermissionSeeder` (tidak menimpa hak akses yang sudah diatur). Route baru wajib dijaga middleware `permission:` (dicek ProteksiRouteTest).
 - Menu sidebar didefinisikan di config/menu.php, bukan hardcode di Blade.
+- Pengaturan toko dibaca dengan `setting('key', $default)` dan disimpan dengan `setting([...])` (tabel settings, ter-cache). Jangan query tabel settings langsung.
+- Nomor dokumen baru dibuat lewat `DocumentNumberService::next()` di dalam `DB::transaction()` yang menyimpan dokumennya. Jangan menulis awalan nomor secara hardcode.
 - Validasi pakai Form Request. Logika bisnis berat di Service class (app/Services/{Modul}).
+- Perubahan stok selalu lewat `StockService::catat()` dengan gudang (`Warehouse`); tanpa gudang = Gudang Utama. Cek konsistensi dengan `php artisan stok:periksa`. Stok masuk wajib membawa biaya (`unit_cost`, batch/seri bila ada); pembatalan/retur memakai `reverse_of`/`catatBarang(..., balikDokumen:)` supaya lot dan biaya asal kembali; produk paket lewat `catatBarang()`. HPP/nilai persediaan dari biaya mutasi (`total_cost`), bukan `purchase_price`. Baris dokumen per satuan lain diubah ke satuan dasar lewat `UnitConversion::toBase()`. Produk: `is_active` (aktif), `type` jual/bahan_baku (dijual di kasir), `is_purchasable` (dibeli). Produksi produk olahan lewat `ProductionService::produce()` (bahan = resep × jumlah ÷ `recipes.yield_quantity`). Laporan stok (Laporan → Stok) dari `StockReportService`: posisi per tanggal = `warehouse_stocks` dikurangi mutasi sesudah tanggal itu; pemakaian = penjualan bersih retur + bahan produksi (`StockReportService::USAGE`).
+- Tabel daftar dibangun dari satu kelas turunan `App\Exports\ListExport` (query, filter, sort, kolom), dipakai bersama oleh halaman, ekspor Excel, dan ekspor PDF.
+- Penjualan dari Kasir dikirim ke `SaleService` dengan `payments[]` (satu baris per metode). Hitungan uang memakai bilangan bulat sen (`App\Support\Uang`), dan pratinjau di layar memakai `resources/js/pos/hitung.js` dengan aturan pembulatan yang sama.
+- Jurnal akuntansi hanya lewat `App\Services\Accounting\JournalService` (debit = kredit, tidak bisa diubah; koreksi dengan jurnal pembalik). Akun untuk jurnal otomatis dibaca lewat `AccountMappingService` (`require('sales')`, `paymentAccount($metode)`): bawaannya kode di `config/accounting.php` (`mapping`), diubah pemilik di Pengaturan → Akuntansi. Jangan menulis kode akun langsung di service.
+- Jurnal otomatis menyimpan dokumen sumber (`source` + `source_event`, unik) dan ditambahkan di `App\Listeners\CreateAutoJournal` + `AutoJournalService`. Halaman dokumen sumber menampilkan jurnalnya dengan `<x-ui.journal-links :document="$dokumen" />`.
+- Uang masuk/keluar di luar penjualan/pembelian lewat `CashTransactionService` (rekening = `CashBankAccount`, menempel pada akun kas/bank). Pelunasan piutang/hutang (banyak dokumen, uang muka, nota, giro) lewat `SettlementService`; setiap alokasi tetap dicatat sebagai `payments` lewat `PaymentService`. Dokumen yang bisa dilunasi (penjualan, faktur pembelian, `Invoice` manual/saldo awal) dibaca lewat `OpenDocuments`.
+- Aset tetap lewat `FixedAssetService` (perolehan, pelepasan) dan `DepreciationService` (penyusutan per periode, satu jurnal per cabang); hitungannya di `DepreciationCalculator`. Tarif PPh dibaca `TaxRateService::rateFor($kode, $tanggal)` (tabel `tax_rates`, berlaku per tanggal); jangan menulis persentase pajak di kode.
+- Laporan keuangan dari `FinancialReportService` (struktur baris yang sama untuk layar, Excel `ReportTableExport`, dan PDF). Jurnal penutup tahun (`ClosingService`) tidak dihitung di Laba Rugi/Arus Kas, tetapi dihitung di Neraca.
+- SDM: data karyawan lewat `EmployeeService` (kontrak `EmployeeContractService`, mutasi `EmployeeMovementService`). Pengajuan karyawan dari Layanan Mandiri (`ess.*`, data milik `auth()->user()->employee`) lewat `EmployeeRequestService`; dokumen baru jenis ini memakai trait `IsEmployeeRequest` + `HasApproval` + `HasDocumentStatus`.
+- Absensi & jadwal per karyawan (`employee_id`; `user_id` disinkronkan otomatis). Hari kerja/libur dibaca lewat `WorkCalendar` (jadwal → hari libur `holidays` → libur mingguan `setting('sdm.workweek')`), bukan dihitung sendiri. Absen, scan fingerprint, dan koreksi lewat `AbsensiService`; upah lembur lewat `OvertimeCalculator` (aturan `overtime_rules` bertanggal berlaku); rekap untuk penggajian lewat `AttendanceRecapService`. Cuti lewat `CutiService` (aturan `jenis_cutis`, saldo `JenisCuti::quotaFor()`).
+- Alur persetujuan: kolom kondisi di `config/approval.php` bisa diberi `formats` (number/option) dan `supervisor => true` untuk tahap "Atasan langsung" (dokumen menyediakan `approvalSupervisor()`).
+- Laporan dari jurnal (buku besar, neraca saldo, laporan keuangan) hanya menghitung jurnal posted dan memakai `LedgerService` (saringan cabang/cost center, batas tanggal `LedgerService::bounds()`; jangan `<= 'Y-m-d'` pada `journal_date`).
+- Laporan berkelompok (per produk/kategori/tanggal/...) turunan `App\Exports\Reports\GroupedReport`: baris agregat dibungkus model `ReportRow` (`fromSub`) supaya tetap ListExport. Laporan terjadwal: daftar laporan di `config/scheduled-reports.php`, dikirim `ScheduledReportService` lewat job `SendScheduledReport`. Report builder: semua SQL di daftar putih `config/report-builder.php`; masukan pengguna hanya kunci + nilai yang di-bind.
+- Widget dashboard didefinisikan di `config/dashboard.php` (izin, ukuran, susunan bawaan per peran), datanya di `DashboardWidgetService`, susunan pengguna lewat `DashboardLayoutService`.
+- Tabel yang terus bertambah (mutasi, jurnal, log) memakai `ListExport::cursorPaginate()`. Menu sidebar memeriksa izin lewat `Menu::allows()` (himpunan izin sekali per request), bukan `@can` per item.
+- Event antar modul (misal `GoodsReceived`) memakai `ShouldDispatchAfterCommit`, supaya listener (Akuntansi) hanya menerima transaksi yang benar-benar tersimpan.
+
+## Fondasi (Fase 8)
+- Model transaksi memakai trait `BelongsToBranch` (company_id/branch_id terisi otomatis, data disaring ke cabang aktif). Query internal lintas cabang memakai `withoutGlobalScope(BranchScope::class)`; query builder dengan join menyaring sendiri lewat `CurrentBranch::scopeIds()`.
+- Transaksi yang membukukan stok, kas, hutang-piutang, atau jurnal: rule `OpenPeriod` di Form Request dan `FiscalPeriodService::ensureOpen($tanggal)` di service.
+- Persetujuan hanya lewat `ApprovalService` (trait `HasApproval`, daftar dokumen di `config/approval.php`); jangan membuat alur persetujuan sendiri.
+- Dokumen baru memakai status baku `HasDocumentStatus` (draft/submitted/approved/posted/cancelled); dokumen posted tidak diubah, koreksi lewat pembatalan/jurnal balik.
+- Lampiran: trait `HasAttachments` + `config/attachments.php` + `<x-ui.attachments>`. Notifikasi: turunan `App\Notifications\AppNotification` + `config/notification-types.php`. Impor massal: turunan `App\Imports\ImportDefinition` + `config/imports.php`.
+- Proses berat (email, ekspor besar) lewat queue. Halaman yang memakai queue harus tetap berjalan bila worker belum hidup (lihat `QueueHealth`).
 
 ## Keputusan pemilik (08 Nov 2026, rincian di docs/AUDIT.md bagian 7)
 - Admin boleh membuka Kasir (izin `create-sale`, nanti `pos.transactions.create`).
@@ -194,3 +222,12 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 - Run `vendor/bin/phpunit` to call the test runner directly. It accepts the same file path and `--filter=testName` arguments.
 
 </laravel-boost-guidelines>
+## Aturan Enterprise
+- Nominal uang: kolom decimal(18,2), kuantitas decimal(18,4). Jangan pakai float. Gunakan helper/Money cast.
+- Semua transaksi yang menyentuh stok, kas, atau jurnal wajib dalam DB::transaction dan menggunakan lockForUpdate bila perlu.
+- Dokumen bisnis punya status: draft → submitted → approved → posted → cancelled. Dokumen posted tidak boleh diedit/dihapus; koreksi lewat pembatalan/jurnal balik (reversal).
+- Jurnal wajib seimbang (total debit = total kredit) dan tidak boleh diposting ke periode yang sudah dikunci.
+- Semua tabel transaksi punya company_id/branch_id (scope via global scope), created_by, updated_by, soft deletes.
+- Tarif pajak, BPJS, PTKP, TER PPh 21, UMR: SELALU disimpan sebagai data yang bisa diatur di Pengaturan (dengan tanggal berlaku), JANGAN hardcode.
+- Proses berat (laporan besar, payroll massal, import, email) lewat Queue job.
+- Setiap modul baru wajib: permission seeder, entri di config/menu.php, feature test untuk alur utama.

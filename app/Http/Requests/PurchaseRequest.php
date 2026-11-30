@@ -3,7 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\PaymentMethod;
-use App\Models\Purchase;
+use App\Rules\OpenPeriod;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -11,7 +11,7 @@ class PurchaseRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->can('create-purchase');
+        return $this->user()->can('purchasing.invoices.create');
     }
 
     protected function prepareForValidation(): void
@@ -31,6 +31,8 @@ class PurchaseRequest extends FormRequest
 
         return [
             'supplier_id' => ['required', 'integer', Rule::exists('suppliers', 'id')->whereNull('deleted_at')],
+            // Gudang tujuan barang. Kosong = gudang utama.
+            'warehouse_id' => ['nullable', 'integer', Rule::exists('warehouses', 'id')->where('is_active', true)->whereNull('deleted_at')],
             // Faktur yang sama dari supplier yang sama hanya boleh tercatat sekali (pembelian yang sudah dibatalkan tidak dihitung).
             'supplier_invoice_number' => [
                 'nullable', 'string', 'max:50',
@@ -38,11 +40,12 @@ class PurchaseRequest extends FormRequest
                     fn ($q) => $q->where('supplier_id', $this->input('supplier_id'))->where('status', 'completed')
                 ),
             ],
-            'purchase_date' => ['required', 'date', 'before_or_equal:today'],
+            'purchase_date' => ['required', 'date', 'before_or_equal:today', new OpenPeriod],
             'due_date' => ['nullable', 'date', 'after_or_equal:purchase_date'],
 
             'items' => ['required', 'array', 'min:1', 'max:100'],
             'items.*.product_id' => ['required', 'integer', 'distinct', Rule::exists('products', 'id')->whereNull('deleted_at')],
+            'items.*.unit_id' => ['nullable', 'integer'],
             'items.*.quantity' => ['required', 'numeric', 'gt:0', 'max:99999.999', 'decimal:0,3'],
             'items.*.unit_price' => ['required', 'numeric', 'min:0', 'max:99999999.99', 'decimal:0,2'],
             'items.*.discount' => ['nullable', 'numeric', 'min:0', 'max:99999999999.99', 'decimal:0,2'],
@@ -64,6 +67,7 @@ class PurchaseRequest extends FormRequest
     public function attributes(): array
     {
         return [
+            'warehouse_id' => 'gudang',
             'supplier_id' => 'supplier',
             'supplier_invoice_number' => 'nomor faktur supplier',
             'purchase_date' => 'tanggal pembelian',

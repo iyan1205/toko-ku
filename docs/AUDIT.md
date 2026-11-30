@@ -376,6 +376,16 @@ Ukuran: **S** = kecil, **M** = sedang, **L** = besar, **XL** = sangat besar. Set
 - **Belum mengubah halaman fitur.**
 
 ### Fase 2 — Layout utama & menu dinamis · L
+**Status 08 Nov 2026: selesai, menunggu pengecekan pemilik.**
+- Layout aplikasi baru (sidebar 260px yang bisa diciutkan ke ikon, drawer di layar kecil, topbar dengan breadcrumb, pencarian global, pilihan cabang, notifikasi stok, menu profil) dan layout Kasir layar penuh.
+- `config/menu.php` memuat seluruh Struktur Menu dengan status enabled/coming_soon/hidden. Menu SDM yang sudah berjalan tetap aktif; yang belum ada (Karyawan, Departemen & Jabatan, Penggajian) serta seluruh Akuntansi = Segera Hadir.
+- Halaman "Segera Hadir" (`/segera-hadir/{key}`), pencarian global (`/pencarian`, JSON, kasir hanya menemukan penjualannya sendiri), notifikasi stok (`/notifikasi`, JSON, diambil saat lonceng dibuka).
+- Route dipecah ke `routes/modules/*.php`: URL, nama route, dan middleware tidak berubah (dibandingkan lewat `route:list`). Controller dan service SDM pindah ke namespace `Sdm`.
+- Halaman lama otomatis memakai layout baru tanpa perubahan logika. Kelas CSS lama (`.tombol-*`, `.isian`, `.tabel`, `.badge-*`) dan warna `stone` dipetakan ke token baru agar serasi. Partial badge status memakai `x-ui.badge`.
+- Dihapus: partial toast/konfirmasi lama, `welcome.blade.php`, `NewPasswordController`, dan komponen Breeze yang tidak dipakai. Komponen yang dipakai view profil dipertahankan untuk Fase 3.
+- 17 test baru (`MenuSidebarTest`, `HalamanSegeraHadirTest`, `PencarianGlobalTest`, `NotifikasiStokTest`); seluruh suite 403/403 lulus.
+- Belum: memindahkan tombol aksi tiap halaman ke slot `actions` (dikerjakan saat modulnya di-redesign), dark mode.
+
 - `layouts/app` baru: sidebar 260px yang bisa diciutkan ke ikon (status disimpan di `localStorage`), grup dengan judul kecil, submenu buka-tutup, menu aktif ter-highlight, drawer di mobile. Topbar: tombol collapse, breadcrumb, pencarian global (versi awal: produk, pelanggan, nomor transaksi), notifikasi (awal: jumlah stok menipis), pilihan cabang (placeholder nonaktif sampai Fase 4), menu profil + Keluar.
 - `layouts/pos` baru (layar penuh, tanpa sidebar). Untuk sementara Kasir dipindah ke sini **tanpa mengubah isi** (redesign penuh di Fase 6).
 - `<x-app-layout>` mendapat slot tambahan `description` dan `actions`. Karena 41 halaman sudah memakai komponen ini, pergantian layout cukup di satu tempat. Lalu rapikan header tiap halaman: pindahkan tombol aksi ke slot `actions`.
@@ -392,6 +402,16 @@ Ukuran: **S** = kecil, **M** = sedang, **L** = besar, **XL** = sangat besar. Set
 - Test: filter menu per peran, item `coming_soon`, menu aktif, layout tampil untuk tiap peran.
 
 ### Fase 3 — Pengguna & Hak Akses · L
+**Status 09 Nov 2026: selesai, menunggu pengecekan pemilik.**
+- Katalog izin `config/permission-matrix.php` (165 izin, 9 modul termasuk Akuntansi & SDM, format `{modul}.{fitur}.{aksi}`), dibaca lewat `App\Support\PermissionCatalog`.
+- Migration data mengganti 31 izin lama ke format baru tanpa mengubah hak akses yang berlaku dan tanpa menyentuh pengguna (diuji di `MigrasiIzinLamaTest`).
+- `RolePermissionSeeder`: 8 peran bawaan. Menjalankan ulang seeder tidak menimpa perubahan dari halaman Hak Akses; hanya izin yang baru masuk katalog yang diberikan ke peran bawaan.
+- Semua route yang butuh login dijaga `permission:` (kecuali dashboard, pencarian, segera-hadir, ui-kit, profil, logout; dijaga `ProteksiRouteTest`).
+- Halaman: Pengguna (CRUD, aktif/nonaktif, reset kata sandi), Peran (CRUD peran buatan sendiri), Hak Akses (matriks per peran), Log Aktivitas, Profil Saya.
+- Log aktivitas (`spatie/laravel-activitylog` 4.12): login/logout/login gagal, perubahan 9 data master, pergantian peran, reset kata sandi, perubahan peran & hak akses, pembatalan penjualan/pembelian, perubahan profil toko. Log lebih dari 365 hari dihapus oleh jadwal harian (butuh scheduler aktif di server).
+- Perubahan perilaku: menu Akuntansi kini milik Akuntan & Pemilik (sebelumnya sementara memakai izin laporan, sehingga Admin ikut melihat). Form ubah pengguna tidak lagi berisi kata sandi; gantinya tombol Reset kata sandi.
+- Seluruh suite 439/439 lulus.
+
 - spatie/laravel-permission **sudah terpasang**, tidak perlu instal. Fokusnya **migrasi**:
   - Buat daftar izin baru `{modul}.{fitur}.{aksi}` untuk semua modul (termasuk Akuntansi & SDM) dalam satu kelas konstanta atau enum. Modul SDM berawalan `sdm.` (misal `record-attendance` menjadi `sdm.attendances.record`, `manage-leave-types` menjadi `sdm.leave-types.manage`).
   - Migration data yang **mengganti nama** baris izin lama ke nama baru (id tetap, jadi relasi peran dan user utuh). Izin baru ditambahkan, tidak ada yang dihapus.
@@ -403,6 +423,29 @@ Ukuran: **S** = kecil, **M** = sedang, **L** = besar, **XL** = sangat besar. Set
 - Test: `HakAksesTest` diperbarui, test matriks (simpan dan cabut izin), test Cuti dengan peran dinamis.
 
 ### Fase 4 — Pengaturan & Dashboard · L
+**Status 09 Nov 2026: selesai, menunggu pengecekan pemilik.**
+- Helper `setting('key', $default)` untuk membaca dan `setting([...])` untuk menyimpan, lewat `App\Support\SettingStore`. Semua nilai dibaca sekali lalu di-cache sampai ada perubahan.
+- Halaman Pengaturan baru:
+  - Profil Toko: ditambah logo, NPWP, dan email.
+  - Cabang: tabel `branches` dengan "Cabang Utama" bawaan, plus pilihan cabang aktif di topbar.
+  - Pajak: pengaturan PPN, belum dihitung di kasir sampai Fase 6.
+  - Metode Pembayaran: tabel `payment_methods` berisi nama, aktif/nonaktif, dan urutan di kasir.
+  - Struk & Printer: lebar kertas, footer, logo/NPWP di struk, cetak otomatis, dan pratinjau langsung.
+  - Penomoran Dokumen.
+  - Backup.
+- Penomoran: `DocumentNumberService` dan tabel `document_sequences` untuk 6 jenis dokumen (penjualan, pembelian, pembayaran hutang, penerimaan piutang, opname, cuti). Pola bawaan sama dengan format lama, jadi nomor tidak berubah sampai polanya diganti. Nomor yang sudah terpakai dilewati. Kode master data (SUP-, CUS-, PRD-) tetap memakai `KodeService`.
+- Backup: perintah `php artisan backup:database` menjalankan mysqldump + gzip dan menyimpan 14 berkas terbaru di `storage/app/private/backups`. Dijadwalkan pukul 01:30. Halaman Backup untuk membuat dan mengunduh berkas; izinnya hanya untuk Pemilik dan Super Admin.
+- Dashboard:
+  - KPI: omzet hari ini dibanding kemarin, jumlah transaksi, stok menipis, dan hutang jatuh tempo (plus yang jatuh tempo 7 hari ke depan).
+  - Grafik omzet 7/30 hari dengan `chart.js`, yang hanya dimuat di dashboard.
+  - Produk terlaris 7/30 hari, transaksi terakhir, dan daftar stok menipis.
+  - Setiap bagian tampil sesuai izin. Kasir hanya melihat angka penjualannya sendiri.
+- Perubahan perilaku:
+  - Lebar kertas dan footer struk pindah dari Profil Toko ke Struk & Printer. Nilai yang tersimpan tetap.
+  - Nilai cetak otomatis dari `.env` hanya menjadi bawaan sampai disimpan di Struk & Printer.
+  - Uang muka (DP) penjualan piutang hanya bisa memakai metode yang aktif di kasir.
+- Seluruh suite 537/537 lulus.
+
 - Helper `setting('key', $default)` di atas `Setting::ambil()` dengan cache yang dihapus saat data disimpan (cache driver `array` saat test, sesuai catatan di model `Setting`). `StoreProfileService` tetap dipakai.
 - Profil Toko: tambah logo, NPWP, email.
 - Cabang: tabel `branches` + "Cabang Utama" bawaan + pilihan cabang di topbar (disimpan di session). Stok tidak dipisah per cabang, melainkan per **gudang** (Fase 5a), dan gudang bisa ditautkan ke cabang.
@@ -415,6 +458,29 @@ Ukuran: **S** = kecil, **M** = sedang, **L** = besar, **XL** = sangat besar. Set
 - Test: helper setting, penomoran (format dan urutan), data dashboard per peran.
 
 ### Fase 5a — Multi-gudang & Inventori · XL
+**Status 10 Nov 2026: selesai, menunggu pengecekan pemilik.**
+- Tabel baru: `warehouses` (Gudang Utama bawaan), `warehouse_stocks`, `stock_transfers` + `stock_transfer_items`. Kolom `warehouse_id` ditambahkan di `stock_movements`, `stock_opnames`, `sales`, dan `purchases`. Stok yang sudah ada dipindahkan ke Gudang Utama.
+- `StockService::catat()` bekerja per gudang. Stok minus ditolak per gudang, `products.stock` tetap total semua gudang, dan kartu stok mencatat saldo gudang. Pemanggil yang tidak memilih gudang memakai Gudang Utama; untuk saat ini ini termasuk kasir.
+- `stok:periksa` sekarang memeriksa total maupun per gudang. Versi lama akan salah melaporkan "tidak cocok" begitu ada dua gudang.
+- Transfer Stok langsung selesai dalam satu langkah, bisa dibatalkan, dan punya surat jalan (PDF). Stok Opname per gudang dengan alur draft → selesai.
+- Halaman yang di-redesign: Produk, Kategori, Satuan, Stok (produk × gudang dengan nilai persediaan), Kartu Stok, Penyesuaian, Stok Opname, Resep. Halaman baru: Gudang/Lokasi dan Transfer Stok.
+- Semua tabel daftar memakai `App\Exports\ListExport`: pencarian, filter, urutan, pagination, serta ekspor Excel dan PDF dengan isi yang sama dengan tampilan.
+
+### Fase 5b — Pembelian · L (dikerjakan bersama 5a)
+**Status 10 Nov 2026: selesai, menunggu pengecekan pemilik.**
+- Alur: Purchase Order (draft → disetujui; izin `purchasing.orders.approve`) → Penerimaan Barang (boleh bertahap, per gudang tujuan) → stok bertambah → faktur dan hutang tercatat otomatis.
+  - PO yang sisanya tidak akan dikirim bisa ditutup.
+  - Pembelian langsung tanpa PO tetap tersedia.
+- Halaman: Supplier, Purchase Order (termasuk cetak PDF), Penerimaan Barang, Faktur Pembelian, Retur Pembelian (draft → disetujui), dan Hutang Supplier (jatuh tempo, bayar cicil).
+- `subtotal` pembelian sekarang berarti sebelum diskon baris, sama dengan penjualan. Ada kolom baru `item_discount`.
+- Event, dikirim setelah transaksi database berhasil dan belum punya listener: `GoodsReceived`, `PurchaseVoided`, `PurchaseReturned`, `SupplierPaymentRecorded`.
+- Laporan Pembelian dan Laporan Stok (menu Laporan) belum dibuat, dan masih "Segera Hadir".
+- Bug lama yang ikut diperbaiki:
+  - Form Resep: kolom harga tidak pernah tampil karena ekspresi Alpine rusak, pesan error per bahan tidak pernah muncul, dan catatan bahan hilang saat resep diubah.
+  - Detail Resep: tombol Hapus rusak, dan rawan disusupi kode, bila nama produk mengandung tanda kutip.
+- Paket baru: `barryvdh/laravel-dompdf` (sudah disetujui di Fase 0).
+- Seluruh suite 603/603 lulus.
+
 Dikerjakan sebelum 5b dan Fase 6 karena mengubah `StockService`, yang dipakai penjualan dan pembelian.
 
 **Data (semua tambahan, tidak ada yang dihapus)**
@@ -467,6 +533,26 @@ Dikerjakan sebelum 5b dan Fase 6 karena mengubah `StockService`, yang dipakai pe
 - Test: alur PO → penerimaan parsial ke gudang → stok → hutang, event dikirim, retur, ekspor.
 
 ### Fase 6 — Kasir (POS) · XL
+**Status 10 Nov 2026: selesai, menunggu pengecekan pemilik.**
+- Keputusan pemilik (10 Nov 2026):
+  - Produk ber-resep mengurangi stok produk jadi, bukan bahan baku.
+  - Retur diajukan kasir, lalu disetujui atasan (izin `pos.returns.approve`).
+  - Sesi kasir belum wajib. Bisa diwajibkan di Pengaturan → Kasir.
+- Layar Kasir baru (layout `pos`):
+  - Kiri: pencarian dan scan barcode dengan fokus otomatis, plus grid kategori.
+  - Kanan: keranjang, diskon (Rp atau %), pajak, total besar, dan tombol bayar.
+  - Shortcut: F2 cari, F3 pelanggan, F4 diskon, F7 daftar ditahan, F8 bayar, F9 tahan, Esc batal/tutup.
+  - Penjualan disimpan lewat JSON, jadi keranjang tidak hilang bila transaksi ditolak.
+  - JavaScript ada di `resources/js/pos/` (commit tersendiri).
+- Pembayaran multi-metode (`payments[]`): satu baris `payments` per metode, kembalian hanya dari tunai, dan sisa bayar bisa menjadi piutang pelanggan terdaftar. Format input lama tetap diterima.
+- Pajak dihitung di kasir sesuai Pengaturan → Pajak, baik termasuk maupun belum termasuk harga. Kolom baru `sales.tax_rate`, `tax`, `tax_inclusive`. Struk menampilkan pajak dan rincian pembayaran campuran.
+- Sesi kasir (`cash_sessions`): buka dengan modal awal dan gudang penjualan, tutup dengan hitungan uang fisik (tunai seharusnya, selisih, rekap per metode), lalu atasan memverifikasi. Penjualan tanpa sesi memakai gudang bawaan cabang aktif.
+- Halaman baru: Sesi/Shift Kasir, Retur Penjualan, Piutang Pelanggan (pelunasan), dan Pengaturan → Kasir. Riwayat Transaksi dan Pelanggan di-redesign, dan semua daftar punya ekspor Excel/PDF.
+- Retur penjualan: stok kembali ke gudang penjualan, piutang transaksi dikurangi dulu, lalu sisanya dikembalikan ke pelanggan. Transaksi yang punya retur tidak bisa dibatalkan.
+- Event, dikirim setelah commit: `SaleCompleted`, `SaleVoided`, `SaleReturned`, `CustomerPaymentRecorded`.
+- Layar Kasir sudah diuji di DOM tiruan (jsdom, memakai bundle hasil build): cari dan scan, F2/F4/F8/F9/Esc, bayar tunai dengan kembalian, split bayar, dan tahan transaksi. Belum diuji di tablet sungguhan maupun dengan scanner fisik.
+- Seluruh suite 657/657 lulus.
+
 - Pindahkan JS `kasir()` ke `resources/js/pos/` **tanpa mengubah logika** (satu commit), baru redesign tampilan: kiri pencarian + scan + grid kategori, kanan keranjang, diskon, pajak, total besar, tombol bayar.
 - Shortcut baru: F2 cari, F8 bayar, Esc batal. Diskon dan Tahan pindah ke tombol lain, legenda tampil di layar. Input scan otomatis fokus.
 - Split payment (lebih dari satu metode): tabel `payments` sudah polimorfik dan bisa banyak baris per penjualan, jadi yang berubah `SaleService` dan UI. `sales.payment_method` menyimpan metode utama atau nilai "campuran".
@@ -481,6 +567,23 @@ Dikerjakan sebelum 5b dan Fase 6 karena mengubah `StockService`, yang dipakai pe
 - Test: `PenjualanTest`, `HeldSaleTest`, `PembayaranTest` tetap hijau, ditambah split payment, sesi kasir, retur, dan event.
 
 ### Fase 7 — Kerangka Akuntansi & SDM · L
+**Status 10 Nov 2026: selesai, menunggu pengecekan pemilik.** Ringkasan apa yang sudah dan belum dibangun ada di [ROADMAP.md](ROADMAP.md).
+- Akuntansi:
+  - Tabel `accounts` (bertingkat, akun sistem), `journals` dan `journal_lines`.
+  - 43 akun standar, dipasang lewat `ChartOfAccountsSeeder` atau tombol "Pasang COA standar".
+  - `JournalService`: debit = kredit, satu sisi per baris, akun aktif dan bukan induk, jurnal pembalik.
+  - Halaman: Bagan Akun dan Jurnal Umum (daftar, jurnal manual, detail, pembalik), plus Pengaturan → Akuntansi.
+- Jurnal otomatis:
+  - Dibuat untuk penjualan, barang diterima/pembelian langsung, pelunasan piutang, pembayaran hutang, retur penjualan dan pembelian, serta pembatalan (jurnal pembalik).
+  - Pembayaran saat transaksi masuk jurnal transaksinya (penanda `atCheckout` di event pembayaran), jadi kas tidak tercatat dua kali.
+  - Bisa dimatikan lewat `setting('accounting.auto_journal')`. Kegagalannya tidak mengganggu transaksi dan tercatat di Log Aktivitas.
+- SDM:
+  - Tabel `departments`, `positions`, `employees` (`user_id` nullable unik).
+  - Halaman: Karyawan (daftar, form, ekspor) serta Departemen & Jabatan.
+  - Absensi, Jadwal, dan Cuti tetap memakai `user_id`.
+- Menu: Bagan Akun, Jurnal Umum, Karyawan, dan Departemen & Jabatan aktif. Buku Besar, Kas & Bank, Laporan Keuangan, Tutup Buku, dan Penggajian tetap "Segera Hadir".
+- Seluruh suite 701/701 lulus.
+
 - Akuntansi: `accounts` (COA bertingkat), `journals` + `journal_lines` (debit = kredit divalidasi di service), seeder COA retail Indonesia.
   - Listener `SaleCompleted` membuat jurnal penjualan + HPP dari `sale_items.cost_price` yang sudah tersimpan.
   - Listener `GoodsReceived` membuat jurnal persediaan + hutang.
@@ -491,6 +594,81 @@ Dikerjakan sebelum 5b dan Fase 6 karena mengubah `StockService`, yang dipakai pe
 - Ubah status menu menjadi `enabled` hanya untuk halaman yang sudah jadi.
 - Tulis `docs/ROADMAP.md`.
 - Test: validasi jurnal seimbang, listener membuat jurnal yang benar, listener tidak jalan bila dimatikan.
+
+### Fase 8 — Fondasi enterprise · XL
+**Status 10 Nov 2026: selesai, menunggu pengecekan pemilik.** Rincian di [ROADMAP.md](ROADMAP.md); operasional di [DEPLOY.md](DEPLOY.md).
+- Organisasi: `companies`, `branches.company_id`, `company_id`/`branch_id` di 12 tabel transaksi (diisi dari gudang/dokumen asal), `users.all_branches` + `branch_user`, trait `BelongsToBranch` + `BranchScope`, pilihan "Semua cabang".
+- Persetujuan: `approval_flows`, `approval_steps`, `approval_requests` (tahap disalin), `approvals` (riwayat), `ApprovalService`, trait `HasApproval`, halaman Persetujuan Saya dan Pengaturan → Alur Persetujuan. Dipakai PO (status baru `submitted`) dan jurnal manual.
+- Notifikasi: `notifications`, `notification_preferences`, `AppNotification` (lonceng sync, email queue), lonceng baru di topbar.
+- Lampiran: `attachments`, trait `HasAttachments`, komponen `x-ui.attachments`.
+- Status dokumen: enum `DocumentStatus`, trait `HasDocumentStatus`; `journals.status` (jurnal lama = posted).
+- Kunci periode: `fiscal_periods`, `FiscalPeriodService`, rule `OpenPeriod`, halaman Kunci Periode.
+- Impor/ekspor: `import_batches`, `export_files`, `ImportDefinition` (Pelanggan, Supplier), ekspor besar lewat `GenerateListExport`.
+- Queue & scheduler: `QueueHealth`, Pengaturan → Sistem, tugas pembersihan terjadwal, `docs/DEPLOY.md`.
+- Seluruh suite 747/747 lulus.
+
+### Fase 9 — Akuntansi inti · L
+**Status 11 Nov 2026: selesai, menunggu pengecekan pemilik.** Rincian di [ROADMAP.md](ROADMAP.md).
+- COA: `accounts.is_cash_bank`, tampilan pohon, impor Excel (`AccountsImport`), 3 akun standar baru (1-1700, 3-9000, 4-1200).
+- Saldo awal: `opening_balances` + `opening_balance_lines` (akun, persediaan per gudang, piutang per pelanggan, hutang per supplier), `OpeningBalanceService`, satu jurnal per saldo awal dengan penyeimbang Ekuitas Saldo Awal.
+- Jurnal: `journal_lines.cost_center_id`, `journals.auto_reverse_on`, `recurring_journals` + `recurring_journal_lines` (unik per templat + periode), perintah `akuntansi:jurnal-terjadwal` (harian 00:20).
+- Pemetaan akun: `config/accounting.php` (`mapping`) + setting `accounting.map.*`, `AccountMappingService`, halaman Pengaturan → Akuntansi; akun sistem disinkronkan dengan pemetaan.
+- Jurnal otomatis baru: diskon penjualan terpisah, selisih stok opname, penyesuaian stok, transfer antar cabang (+ pembatalannya). Event `StockOpnameFinalized`, `StockAdjusted`, `StockTransferred`, `StockTransferVoided` (setelah commit). Komponen `x-ui.journal-links` di halaman dokumen sumber.
+- Laporan: Buku Besar (`LedgerExport`, saldo berjalan dengan window function) dan Neraca Saldo (`TrialBalanceExport`), saringan periode/cabang/cost center, `LedgerService`.
+- Cost center: `cost_centers` (opsional terhubung ke departemen SDM).
+- 16 izin baru: `accounting.coa.import`, `accounting.opening-balances.*` (4), `accounting.recurring.*` (4), `accounting.trial-balance.*` (2), `accounting.cost-centers.*` (5); `accounting.ledger.*` tidak lagi "planned".
+- Seluruh suite 781/781 lulus.
+
+### Fase 10 — Kas & Bank, Piutang, Hutang · XL
+**Status 11 Nov 2026: selesai, menunggu pengecekan pemilik.** Rincian di [ROADMAP.md](ROADMAP.md).
+- Kas & bank: `cash_bank_accounts` (rekening di atas akun kas/bank, kas kecil berplafon), `cash_transactions` + `cash_transaction_lines` (penerimaan/pengeluaran/transfer, status baku, persetujuan `cash_out`/`cash_transfer`), `CashBankAccountService`, `CashTransactionService`.
+- Rekonsiliasi: `bank_statements` + `bank_statement_lines` (cocok ke `journal_lines`, unik), `BankReconciliationService` (impor, cocok otomatis/manual, catat, laporan, kunci).
+- Piutang/hutang: `invoices` + `invoice_lines` (faktur manual dan faktur saldo awal), `settlements` + `settlement_allocations` (pelunasan gabungan, uang muka, nota kredit/debit, giro), `payments.settlement_id`, `sales.due_date`, `credited_amount` di penjualan/pembelian, termin pembayaran pelanggan/supplier. `InvoiceService`, `SettlementService`, `OpenDocuments`, `PartyLedgerService` (umur, kartu, jadwal), perintah `keuangan:pengingat-jatuh-tempo` dan `keuangan:faktur-saldo-awal`.
+- Jurnal otomatis baru: faktur manual, pelunasan/nota, pencairan giro, beserta pembatalannya (event `InvoicePosted`, `InvoiceCancelled`, `SettlementPosted`, `SettlementCancelled`, `GiroCleared`). 6 akun standar baru (1-1150, 1-1360, 2-1150, 2-1500, 4-1300, 5-1500) dan 7 peran pemetaan baru.
+- 14 izin baru: `pos.invoices.*` (4), `purchasing.bills.*` (4), `accounting.reconciliation.*` (3), `pos.receivables.void`, `purchasing.payables.void`, `accounting.cash-bank.void`; `accounting.cash-bank.*` tidak lagi "planned".
+- Seluruh suite 802/802 lulus.
+
+### Fase 11 — Aset, Anggaran, Pajak, Laporan Keuangan, Tutup Buku · XL
+**Status 12 Nov 2026: selesai, menunggu pengecekan pemilik.** Rincian di [ROADMAP.md](ROADMAP.md).
+- Aset tetap: `asset_categories`, `fixed_assets`, `depreciation_runs`, `asset_depreciations` (unik per aset + periode); `DepreciationCalculator` (garis lurus = (harga - nilai sisa) / umur, sisa pembulatan di bulan terakhir; saldo menurun = nilai buku x tarif / 12, tidak di bawah nilai sisa), `FixedAssetService` (jurnal perolehan, pelepasan dengan laba/rugi, hapus = jurnal balik), `DepreciationService` (satu run dan satu jurnal per cabang per periode, mengejar bulan terlewat, batal hanya run terakhir), perintah `aset:penyusutan` (tanggal 1, 00:40).
+- Anggaran: `budgets` + `budget_lines` (akun x bulan), satu anggaran per tahun + cakupan cabang/cost center; `BudgetService::report()` membandingkan dengan realisasi jurnal posted.
+- Pajak: `tax_rates` (PPh 23 / 4(2), berlaku per tanggal, diatur di Pengaturan → Tarif Pajak), kolom potongan PPh di `invoices`, `customers.tax_id`; `TaxRateService`, `TaxReportService` (rekap PPN dari akun PPN keluaran/masukan, daftar faktur, bukti potong), `TaxDocumentsExport` dengan kolom dari `config/tax-export.php`.
+- Laporan keuangan: `FinancialReportService` (Laba Rugi multi-kolom, Neraca, Arus Kas tidak langsung, Perubahan Ekuitas; satu struktur baris untuk layar/Excel/PDF), `accounts.cash_flow` (kelompok arus kas per akun, kosong = otomatis dari kode akun). Jurnal saldo awal tidak dihitung sebagai arus kas.
+- Tutup buku: `fiscal_year_closings`, `ClosingService` (checklist bulan, jurnal penutup per cabang ke Laba Ditahan, kunci 12 bulan, batal = jurnal balik). Membuka kembali periode dipindah dari `accounting.periods.update` ke `accounting.closing.approve`.
+- 5 akun standar baru (1-2300, 2-1410, 2-1420, 4-2100, 6-1950) dan 4 peran pemetaan baru (laba/rugi pelepasan aset, hutang PPh 23, hutang PPh 4(2)).
+- 15 izin baru: `accounting.assets.*` (7), `accounting.budgets.*` (5), `accounting.taxes.*` (3); `accounting.reports.*` dan `accounting.closing.*` tidak lagi "planned".
+- Seluruh suite 822/822 lulus.
+
+### Fase 12 — SDM Inti & Layanan Mandiri · XL
+**Status 12 Nov 2026: selesai, menunggu pengecekan pemilik.** Rincian di [ROADMAP.md](ROADMAP.md).
+- Data karyawan: kolom baru di `employees` (data pribadi, pajak/PTKP, BPJS, rekening, kontak darurat, foto, cabang, atasan, grade, alasan berhenti, created_by/updated_by; cabang lama diisi cabang utama), `employee_family_members`, `employee_educations`, `employee_experiences`, `employee_contracts`, `employee_movements`; `EmployeeService`, `EmployeeContractService`, `EmployeeMovementService`.
+- Dokumen & offboarding: `employee_documents` (+lampiran, masa berlaku), `employee_offboardings` + item checklist (`config/sdm.php`), perintah `sdm:proses-harian` (00:50) dan `sdm:pengingat` (07:05, notifikasi `sdm.expiry`).
+- Bagan organisasi dari `employees.supervisor_id`.
+- Layanan Mandiri: route `saya/*` (`ess.*`), `overtime_requests` dan `reimbursement_requests` (status baku, `HasApproval` dokumen `overtime`/`reimbursement`, nomor LBR/RMB bulanan), `EmployeeRequestService` (ajukan, setujui/tolak langsung, batal), lampiran yang bisa dibuka pemilik dokumennya (`allowsAttachmentAccess`).
+- 13 izin baru: `sdm.self-service.view`, `sdm.organization.view`, `sdm.offboarding.*` (3), `sdm.overtime.*` (4), `sdm.reimbursements.*` (4). Semua peran pegawai (termasuk Admin) mendapat Layanan Mandiri serta mengajukan lembur dan reimbursement.
+
+### Fase 19 — Laporan Lanjutan, Performa & Kesiapan Produksi · XL
+**Status 16 Nov 2026: poin 1–4 selesai (beserta Laporan Pembelian, Laba Kotor, Kinerja Kasir), menunggu pengecekan pemilik. Poin 5–7 belum.** Rincian di [ROADMAP.md](ROADMAP.md).
+- 4 migration aditif: tabel `dashboard_layouts`, `scheduled_reports`, `saved_reports`, dan index komposit `sales (status, sold_at)`, `stock_movements (warehouse_id, created_at)`, `purchases (status, purchase_date)`, `sale_returns`/`purchase_returns (status, approved_at)`, `journals (status, journal_date)`, `activity_log (created_at)`. Tidak ada kolom/tabel yang diubah atau dihapus.
+- Keputusan angka laporan: penjualan/pembelian per baris = bagian baris dari total dokumen di luar pajak (window function `SUM() OVER (PARTITION BY dokumen)`, jadi jumlahnya selalu sama dengan total dokumen walau data lama tidak konsisten); retur dihitung pada tanggal disetujui seperti jurnalnya; HPP dari `sale_items.cost_price` (biaya mutasi yang disalin saat jual). Kinerja kasir: penjualan termasuk pajak; retur atas penjualan kasir itu; sesi menurut waktu dibuka.
+- Keputusan dashboard: "Kepala Gudang" memakai peran Staf Gudang. Widget tanpa izin khusus: Menunggu persetujuan saya, Pintasan modul.
+- Keputusan laporan terjadwal: milik pembuatnya saja; penerima boleh email di luar pengguna (maks. 10); cabang laporan = pilihan topbar pembuat saat menyimpan; izin ekspor diperiksa setiap kirim. Laporan Penjualan hanya Excel (multi-lembar).
+- Keputusan report builder: sumber & kolom hanya dari `config/report-builder.php` (tanpa SQL bebas), tiap sumber butuh izin modulnya; favorit milik sendiri tanpa tanggal tetap.
+- Performa (uji 1 juta transaksi, 2 juta baris, 1,9 juta mutasi di SQLite; lihat `dev:benchmark`): dashboard Pemilik 5,9 dtk → 1,3 dtk; Laporan Penjualan bulan ini 1,8 → 0,3 dtk; Nilai Persediaan 7,6 dtk → 26 ms; Perputaran Stok 12,1 → 1,4 dtk; Laba Kotor bulan ini 0,84 → 0,47 dtk; Laba Kotor setahun per bulan 10,6 → 5,4 dtk; Laporan Kustom setahun per bulan 35 → 2,9 dtk; Kinerja Kasir 89 → 57 ms; mutasi stok, jurnal, log aktivitas ±30–60 ms di halaman mana pun (cursor). Menu sidebar 33 ms → 1–5 ms per halaman. Penyebab utama: index `status` tunggal tidak selektif, laporan stok memindai seluruh mutasi gudang, left join yang menghalangi index tanggal, agregasi yang diulang untuk COUNT(*), dan pengecekan Gate per item menu. Laporan rentang setahun penuh masih beberapa detik karena menjumlah 2 juta baris; solusi berikutnya bila perlu: tabel ringkasan harian.
+- Izin baru: `reports.schedules.*` (4), `reports.builder.*` (3). `reports.gross-profit.*` dan `reports.cashiers.*` tidak lagi "planned".
+
+### Fase 16 — Inventori Lanjutan · XL
+**Status 16 Nov 2026: poin 1–8 selesai, poin 9 (laporan) ditunda atas permintaan pemilik.** Fase 14–15 dilewati dulu.
+- 4 migration aditif: `stock_lots`, `stock_movement_lots`, `product_serials`, `product_units`; kolom baru di `products` (lacak batch/seri, paket, varian), `stock_movements` (biaya), `warehouse_stocks` (nilai, min/maks), `sale_items` (satuan jual), `stock_transfers`/`stock_transfer_items` (terima), `stock_opnames` (beku, diajukan). Indeks unik `sale_items (sale_id, product_id)` diganti `(sale_id, product_id, sale_unit_id)` supaya satu produk boleh dua satuan; tidak ada data yang dihapus. Stok yang ada menjadi lot awal dengan biaya = harga beli saat deploy.
+- Keputusan: HPP penjualan kini dari mesin biaya (bawaan rata-rata tertimbang), bukan harga beli terakhir. Nilai persediaan sebelum Fase 16 memakai harga beli saat deploy. Transfer antar cabang menjadi dua langkah (sebelumnya langsung selesai); dalam satu cabang tetap satu langkah sesuai keputusan 08 Nov. Barcode label dibuat sendiri (Code 128), tanpa paket baru.
+- Izin baru: `settings.inventory.*`, `inventory.transfers.receive`, `inventory.reorder.*` (3), `inventory.products.print`.
+
+### Fase 13 — Absensi, Jadwal, Lembur, Cuti · XL
+**Status 13 Nov 2026: selesai, menunggu pengecekan pemilik.** Rincian di [ROADMAP.md](ROADMAP.md).
+- 3 migration aditif: kolom baru `shifts` (toleransi, istirahat, warna), `branches` (lat/lng/radius absen), `employees` (`attendance_pin`, `base_salary`, `overtime_eligible`), `absensis` (`employee_id`, menit telat/pulang cepat, sumber, foto, jarak), `jadwals.employee_id` (diisi dari `user_id`), `jenis_cutis` (aturan + `quota_tiers`), `cutis` (`employee_id`, `branch_id`); tabel baru `holidays`, `shift_rotations`, `attendance_corrections`, `overtime_rules` (berisi aturan PP 35/2021 sebagai titik awal).
+- Service: `WorkCalendar` (hari kerja per karyawan), `AbsensiService` (radius, selfie, scan fingerprint, koreksi), `ScheduleRotationService`, `OvertimeCalculator`, `AttendanceRecapService`, `CutiService` (aturan, hari kerja, mesin persetujuan).
+- Keputusan: tarif lembur disimpan sebagai data bertanggal berlaku (bukan setting tunggal), sesuai aturan tarif enterprise. Cuti memakai `ApprovalService` bila ada alur "Cuti & izin" yang cocok; tahap lama jenis cuti tetap berlaku sebagai cadangan supaya pengajuan dan pengaturan yang sudah ada tidak berubah. Pemilik bisa memindahkan tahap lama ke Alur Persetujuan dengan tombol "Ke alur persetujuan". Impor fingerprint diproses langsung (paling banyak 10.000 baris), mengikuti kerangka impor Fase 8.
+- Izin baru: `settings.sdm.*`, `sdm.holidays.*` (5), `sdm.attendances.import`, `sdm.attendance-corrections.*` (4), `sdm.attendance-reports.*` (2). Semua pegawai bisa mengajukan koreksi absensi; HRD juga mendapat Pengaturan → SDM.
 
 ### Urutan dan ketergantungan
 ```

@@ -7,6 +7,7 @@ use App\Enums\PurchaseStatus;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\User;
+use App\Support\CurrentBranch;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -23,11 +24,12 @@ use Illuminate\Support\Collection;
  */
 final class LaporanPenjualan
 {
+    /** @param int|null $kasirId hanya penjualan kasir ini (dashboard kasir); null = semua kasir */
     public function __construct(
         private readonly CarbonImmutable $dari,
         private readonly CarbonImmutable $sampai,
-    ) {
-    }
+        private readonly ?int $kasirId = null,
+    ) {}
 
     public function dari(): CarbonImmutable
     {
@@ -44,15 +46,15 @@ final class LaporanPenjualan
     {
         $dokumen = $this->penjualan()->selectRaw(
             'COUNT(*) as jumlah,'
-            . ' COALESCE(SUM(grand_total), 0) as omzet,'
-            . ' COALESCE(SUM(balance), 0) as piutang,'
-            . ' COALESCE(SUM(item_discount), 0) as diskon_item,'
-            . ' COALESCE(SUM(discount), 0) as diskon_transaksi'
+            .' COALESCE(SUM(grand_total), 0) as omzet,'
+            .' COALESCE(SUM(balance), 0) as piutang,'
+            .' COALESCE(SUM(item_discount), 0) as diskon_item,'
+            .' COALESCE(SUM(discount), 0) as diskon_transaksi'
         )->first();
 
         $baris = $this->baris()->selectRaw(
             'COALESCE(SUM(sale_items.quantity), 0) as jumlah_item,'
-            . ' COALESCE(SUM(sale_items.cost_price * sale_items.quantity), 0) as hpp'
+            .' COALESCE(SUM(sale_items.cost_price * sale_items.quantity), 0) as hpp'
         )->first();
 
         $omzet = (float) $dokumen->omzet;
@@ -178,9 +180,9 @@ final class LaporanPenjualan
         return $this->baris()
             ->selectRaw(
                 'sale_items.product_name, sale_items.sku, sale_items.unit_name,'
-                . ' COALESCE(SUM(sale_items.quantity), 0) as jumlah,'
-                . ' COALESCE(SUM(sale_items.line_total), 0) as omzet,'
-                . ' COALESCE(SUM(sale_items.cost_price * sale_items.quantity), 0) as hpp'
+                .' COALESCE(SUM(sale_items.quantity), 0) as jumlah,'
+                .' COALESCE(SUM(sale_items.line_total), 0) as omzet,'
+                .' COALESCE(SUM(sale_items.cost_price * sale_items.quantity), 0) as hpp'
             )
             ->groupBy('sale_items.product_name', 'sale_items.sku', 'sale_items.unit_name')
             ->orderByDesc('omzet')
@@ -201,15 +203,21 @@ final class LaporanPenjualan
     {
         return Sale::query()
             ->where('status', PurchaseStatus::Completed->value)
-            ->whereBetween('sold_at', [$this->dari, $this->sampai]);
+            ->whereBetween('sold_at', [$this->dari, $this->sampai])
+            ->when($this->kasirId, fn (Builder $q, int $id) => $q->where('user_id', $id));
     }
 
     /** Baris penjualan (join ke dokumennya) yang selesai pada rentang tanggal. */
     private function baris(): Builder
     {
+        $cabang = app(CurrentBranch::class)->scopeIds();
+
+        // Join tidak melewati BranchScope milik Sale: saring cabangnya di sini.
         return SaleItem::query()
             ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
+            ->when($cabang !== null, fn (Builder $q) => $q->whereIn('sales.branch_id', $cabang))
             ->where('sales.status', PurchaseStatus::Completed->value)
-            ->whereBetween('sales.sold_at', [$this->dari, $this->sampai]);
+            ->whereBetween('sales.sold_at', [$this->dari, $this->sampai])
+            ->when($this->kasirId, fn (Builder $q, int $id) => $q->where('sales.user_id', $id));
     }
 }

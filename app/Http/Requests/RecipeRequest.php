@@ -12,13 +12,7 @@ class RecipeRequest extends FormRequest
     {
         $recipe = $this->route('resep') ?? $this->route('recipe');
 
-        // Untuk create, belum ada recipe instance — cek izin manage-products.
-        if (! $recipe) {
-            return $this->user()->can('manage-products');
-        }
-
-        // Untuk update/destroy, cek izin update pada produk terkait.
-        return $recipe->product && $this->user()->can('update', $recipe->product);
+        return $this->user()->can($recipe ? 'inventory.recipes.update' : 'inventory.recipes.create');
     }
 
     public function rules(): array
@@ -31,6 +25,8 @@ class RecipeRequest extends FormRequest
         return [
             'product_id' => ['required', 'integer', Rule::exists('products', 'id')],
             'notes' => ['nullable', 'string', 'max:500'],
+            // Hasil per resep: bahan di bawah menghasilkan sekian satuan produk (misal 1 karkas → 9 potong).
+            'yield_quantity' => ['nullable', 'numeric', 'min:0.0001', 'max:999999'],
             'items' => ['nullable', 'array'],
             'items.*.product_id' => [
                 'required', 'integer', Rule::exists('products', 'id'),

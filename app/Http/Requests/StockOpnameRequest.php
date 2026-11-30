@@ -2,19 +2,29 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\OpenPeriod;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
+/**
+ * Simpan hitungan opname. aksi=draft menyimpan tanpa mengubah stok; aksi=final langsung
+ * membukukan selisih dan butuh izin inventory.opnames.approve.
+ */
 class StockOpnameRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->can('stock-opname');
+        return $this->user()->can('inventory.opnames.create')
+            && ($this->input('aksi') !== 'final' || $this->user()->can('inventory.opnames.approve'));
     }
 
     public function rules(): array
     {
         return [
-            'opname_date' => ['required', 'date', 'before_or_equal:today'],
+            'aksi' => ['required', Rule::in(['draft', 'final'])],
+            // Gudang hanya dipilih saat membuat; draft tidak bisa pindah gudang.
+            'warehouse_id' => ['nullable', 'integer', Rule::exists('warehouses', 'id')->where('is_active', true)->whereNull('deleted_at')],
+            'opname_date' => ['required', 'date', 'before_or_equal:today', new OpenPeriod],
             'note' => ['nullable', 'string', 'max:255'],
             'items' => ['required', 'array', 'min:1', 'max:500'],
             'items.*.system_stock' => ['required', 'numeric'],
@@ -26,6 +36,7 @@ class StockOpnameRequest extends FormRequest
     public function attributes(): array
     {
         return [
+            'warehouse_id' => 'gudang',
             'opname_date' => 'tanggal opname',
             'note' => 'catatan',
             'items' => 'daftar produk',

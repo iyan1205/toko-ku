@@ -8,7 +8,7 @@ class CustomerRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->can('manage-customers');
+        return $this->user()->can($this->route('customer') ? 'pos.customers.update' : 'pos.customers.create');
     }
 
     public function rules(): array
@@ -19,6 +19,8 @@ class CustomerRequest extends FormRequest
             'email' => ['nullable', 'email', 'max:255'],
             'address' => ['nullable', 'string', 'max:1000'],
             'note' => ['nullable', 'string', 'max:1000'],
+            'payment_terms_days' => ['nullable', 'integer', 'min:0', 'max:365'],
+            'tax_id' => ['nullable', 'string', 'max:30', 'regex:/^[0-9.\-]+$/'],
         ];
     }
 
@@ -30,6 +32,8 @@ class CustomerRequest extends FormRequest
             'email' => 'email',
             'address' => 'alamat',
             'note' => 'catatan',
+            'payment_terms_days' => 'termin pembayaran',
+            'tax_id' => 'NPWP/NIK',
         ];
     }
 

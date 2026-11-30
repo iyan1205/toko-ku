@@ -36,6 +36,9 @@
 
         .nama-toko { font-size: 14px; font-weight: 700; letter-spacing: 0.5px; }
 
+        /* Logo hitam-putih tipis supaya jelas di printer thermal. */
+        .logo { display: block; max-width: 60%; max-height: 22mm; margin: 0 auto 4px; filter: grayscale(1) contrast(1.2); }
+
         hr {
             border: 0;
             border-top: 1px dashed #000;
@@ -93,6 +96,8 @@
     </style>
 </head>
 <body>
+    {{-- $pratinjau: struk contoh di Pengaturan → Struk & Printer (tanpa tombol dan skrip cetak). --}}
+    @unless ($pratinjau ?? false)
     <div class="aksi">
         <button type="button" onclick="window.print()">Cetak (printer biasa)</button>
 
@@ -103,9 +108,13 @@
             Cetak via Bluetooth
         </button>
     </div>
+    @endunless
 
     <div class="struk">
         <div class="tengah">
+            @if (! empty($toko['logo_url']))
+                <img src="{{ $toko['logo_url'] }}" alt="" class="logo">
+            @endif
             <div class="nama-toko">{{ $toko['nama_toko'] }}</div>
             @if ($toko['nama_pemilik'])
                 <div class="kecil">{{ $toko['nama_pemilik'] }}</div>
@@ -115,6 +124,9 @@
             @endif
             @if ($toko['telepon'])
                 <div class="kecil">Telp {{ $toko['telepon'] }}</div>
+            @endif
+            @if (! empty($toko['npwp']))
+                <div class="kecil">NPWP {{ $toko['npwp'] }}</div>
             @endif
         </div>
 
@@ -134,8 +146,13 @@
             <table class="total-baris">
                 <tr>
                     <td>
-                        {{ \App\Support\Format::jumlah($i->quantity) }} {{ $i->unit_name }}
-                        &times; {{ \App\Support\Format::rupiah($i->unit_price, false) }}
+                        @if ($i->sale_unit_id)
+                            {{ \App\Support\Format::jumlah($i->sale_unit_quantity) }} {{ $i->sale_unit_name }}
+                            &times; {{ \App\Support\Format::rupiah($i->sale_unit_price, false) }}
+                        @else
+                            {{ \App\Support\Format::jumlah($i->quantity) }} {{ $i->unit_name }}
+                            &times; {{ \App\Support\Format::rupiah($i->unit_price, false) }}
+                        @endif
                         @if ((float) $i->discount > 0)
                             <span class="kecil">(diskon {{ \App\Support\Format::rupiah($i->discount, false) }})</span>
                         @endif
@@ -155,10 +172,16 @@
             @if ((float) $penjualan->discount > 0)
                 <tr><td>Diskon</td><td class="kanan">-{{ \App\Support\Format::rupiah($penjualan->discount, false) }}</td></tr>
             @endif
+            @if ((float) $penjualan->tax > 0 && ! $penjualan->tax_inclusive)
+                <tr><td>{{ $penjualan->taxLabel() }}</td><td class="kanan">{{ \App\Support\Format::rupiah($penjualan->tax, false) }}</td></tr>
+            @endif
             <tr class="tebal">
                 <td>TOTAL</td>
                 <td class="kanan">{{ \App\Support\Format::rupiah($penjualan->grand_total, false) }}</td>
             </tr>
+            @if ((float) $penjualan->tax > 0 && $penjualan->tax_inclusive)
+                <tr class="kecil"><td>Termasuk {{ $penjualan->taxLabel() }}</td><td class="kanan">{{ \App\Support\Format::rupiah($penjualan->tax, false) }}</td></tr>
+            @endif
         </table>
 
         <hr>
@@ -166,7 +189,11 @@
         <table>
             <tr><td>Metode</td><td class="kanan">{{ $penjualan->payment_method->label() }}</td></tr>
 
-            @if ($penjualan->payment_method->value === 'cash')
+            @foreach ($penjualan->receiptPayments() as $bayar)
+                <tr><td>&nbsp; {{ $bayar->method->label() }}</td><td class="kanan">{{ \App\Support\Format::rupiah($bayar->amount, false) }}</td></tr>
+            @endforeach
+
+            @if (in_array($penjualan->payment_method->value, ['cash', 'mixed'], true))
                 <tr><td>Bayar</td><td class="kanan">{{ \App\Support\Format::rupiah($penjualan->tendered_amount, false) }}</td></tr>
                 <tr><td>Kembali</td><td class="kanan">{{ \App\Support\Format::rupiah($penjualan->change_amount, false) }}</td></tr>
             @endif
@@ -214,12 +241,13 @@
         </div>
     </div>
 
-    @if ($cetakOtomatis)
+    @if ($cetakOtomatis && ! ($pratinjau ?? false))
         <script>
             window.addEventListener('load', () => window.print());
         </script>
     @endif
 
+    @unless ($pratinjau ?? false)
     <script>
         /*
          * Cetak ke printer thermal Bluetooth lewat aplikasi jembatan RawBT.
@@ -289,5 +317,6 @@
             }
         });
     </script>
+    @endunless
 </body>
 </html>
